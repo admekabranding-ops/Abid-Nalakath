@@ -60,38 +60,34 @@ export const HeroSection: React.FC = () => {
   const heroPointerEvents = useTransform(heroScrollProgress, (v) => (v > 0.25 ? 'none' : 'auto'));
 
   // 2. Rising Animated Typography Marquee (Synchronized Transition Timeline)
-  // 0% - 20%: Below viewport (y: '100%'), invisible (opacity: 0)
-  // 20% - 45%: Starts rising into view from bottom, typography gradually visible
-  // 45% - 75%: Moves further upward, overlapping lower hero / chest, fully prominent
-  // 75% - 100%: Anchored in its main prominent position while head is held at Frame 65
+  // 0% - 28%: Below viewport (y: '100%'), invisible (opacity: 0)
+  // 28% - 52%: Starts rising into view from bottom as camera zooms out
+  // 52% - 80%: Moves upward, overlapping lower area, reaching full prominence
+  // 80% - 100%: Anchored in prominent position while camera holds Frame 105
   const marqueeY = useTransform(
     heroScrollProgress,
-    [0, 0.20, 0.45, 0.75, 1.0],
+    [0, 0.28, 0.52, 0.80, 1.0],
     ['100%', '100%', '35%', '0%', '0%']
   );
   const marqueeOpacity = useTransform(
     heroScrollProgress,
-    [0, 0.20, 0.35, 0.65, 1.0],
+    [0, 0.28, 0.42, 0.75, 1.0],
     [0, 0, 0.85, 1.0, 1.0]
   );
-  const marqueePointerEvents = useTransform(heroScrollProgress, (v) => (v >= 0.30 ? 'auto' : 'none'));
+  const marqueePointerEvents = useTransform(heroScrollProgress, (v) => (v >= 0.35 ? 'auto' : 'none'));
 
-  // 3. Continuation cue emerges during 75% - 100% to guide user into Services section
-  const transitionCueOpacity = useTransform(heroScrollProgress, [0.72, 0.86, 1.0], [0, 1.0, 1.0]);
+  // 3. Continuation cue emerges during 78% - 100% to guide user into Services section
+  const transitionCueOpacity = useTransform(heroScrollProgress, [0.78, 0.88, 1.0], [0, 1.0, 1.0]);
 
-  // Subject-Only Scroll Zoom & depth transforms (Desktop)
-  const subjectScrollScale = useTransform(heroScrollProgress, [0, 0.75], [1.0, 1.08], { clamp: true });
-  const scrollPortraitY = useTransform(heroScrollProgress, [0, 0.75], [0, 25]);
-
-  // Depth displacement transforms (Desktop)
+  // Depth displacement transforms (Desktop Mouse Parallax)
   const layer1BgX = useTransform(smoothX, [-1, 1], [-6, 6]);
   const layer1BgY = useTransform(smoothY, [-1, 1], [-6, 6]);
 
   const layer2PortraitX = useTransform(smoothX, [-1, 1], [8, -8]);
   const layer2MouseY = useTransform(smoothY, [-1, 1], [6, -6]);
   const combinedPortraitY = useTransform(
-    [scrollPortraitY, layer2MouseY],
-    ([sVal, mVal]) => (isInteractive ? Number(sVal) + Number(mVal) : Number(sVal))
+    layer2MouseY,
+    (mVal) => (isInteractive ? Number(mVal) : 0)
   );
 
   const layer2RotateX = useTransform(smoothY, [-1, 1], [0.6, -0.6]);
@@ -180,8 +176,7 @@ export const HeroSection: React.FC = () => {
               y: combinedPortraitY,
               rotateX: isInteractive ? layer2RotateX : 0,
               rotateY: isInteractive ? layer2RotateY : 0,
-              scale: subjectScrollScale,
-              transformOrigin: '53% 32%',
+              transformOrigin: '50% 38%',
             }}
             className="relative w-full h-full will-change-transform transform-gpu"
           >
@@ -561,7 +556,7 @@ export const HeroSection: React.FC = () => {
                 if (nextSection) nextSection.scrollIntoView({ behavior: 'smooth' });
               }}
             >
-              <span>SCROLL TO LOWER HEAD</span>
+              <span>SCROLL TO ZOOM OUT</span>
               <ArrowDown className="w-3.5 h-3.5 text-[#FF5A1F] animate-bounce" />
             </div>
           </div>
