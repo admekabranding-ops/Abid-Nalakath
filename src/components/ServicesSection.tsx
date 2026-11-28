@@ -1,11 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { motion, useScroll, useTransform, AnimatePresence } from 'framer-motion';
+import { motion, useScroll, useTransform, MotionValue } from 'framer-motion';
 import { usePortfolioContent } from '../context/ContentContext';
 import { EditableElement } from '../admin/EditableElement';
 import { 
-  Sparkles, 
-  ArrowRight,
-  ArrowUpRight
+  Sparkles
 } from 'lucide-react';
 import type { ServiceItem } from '../types';
 
@@ -14,106 +12,329 @@ interface ServicesSectionProps {
   onSelectServiceForContact?: (serviceName: string) => void;
 }
 
-// Background Media Layer Component with Video Autoplay / Pause
-const BackgroundMediaLayer: React.FC<{
+// ---------------------------------------------------------------------------
+// 1. Fullscreen Blurred Background Layer for each Service
+// ---------------------------------------------------------------------------
+interface BackgroundLayerProps {
   service: ServiceItem;
-  isActive: boolean;
-}> = ({ service, isActive }) => {
-  const videoRef = useRef<HTMLVideoElement>(null);
+  index: number;
+  totalServices: number;
+  scrollYProgress: MotionValue<number>;
+}
 
-  useEffect(() => {
-    if (!videoRef.current) return;
-    if (isActive) {
-      const playPromise = videoRef.current.play();
-      if (playPromise !== undefined) {
-        playPromise.catch(() => {
-          // Autoplay policy fallback (poster image will show)
-        });
-      }
-    } else {
-      videoRef.current.pause();
-    }
-  }, [isActive]);
+const BackgroundLayer: React.FC<BackgroundLayerProps> = ({
+  service,
+  index,
+  totalServices,
+  scrollYProgress,
+}) => {
+  const step = 1 / totalServices;
+  const start = index * step;
+  const end = (index + 1) * step;
+  const enterStart = Math.max(0, start - 0.04);
+  const enterFull = start + 0.02;
+  const exitStart = end - 0.02;
+  const exitEnd = Math.min(1, end + 0.04);
 
-  const overlayOpacity = service.overlayOpacity ?? 0.72;
+  const opacity =
+    index === 0
+      ? useTransform(scrollYProgress, [0, exitStart, exitEnd], [1, 1, 0])
+      : index === totalServices - 1
+      ? useTransform(scrollYProgress, [enterStart, enterFull, 1], [0, 1, 1])
+      : useTransform(scrollYProgress, [enterStart, enterFull, exitStart, exitEnd], [0, 1, 1, 0]);
+
+  const imageSrc = service.bgImage || service.cardImage || '/images/editorial-jacket.png';
+  const overlayOpacity = service.overlayOpacity ?? 0.65;
 
   return (
-    <div
-      className={`absolute inset-0 transition-opacity duration-1000 ease-out pointer-events-none ${
-        isActive ? 'opacity-100 z-10' : 'opacity-0 z-0'
-      }`}
+    <motion.div
+      style={{ opacity }}
+      className="absolute inset-0 w-full h-full pointer-events-none overflow-hidden select-none will-change-transform"
     >
-      {/* Background Image or Video */}
-      {service.bgVideo ? (
-        <video
-          ref={videoRef}
-          src={service.bgVideo}
-          poster={service.bgImage}
-          loop
-          muted
-          playsInline
-          className={`w-full h-full object-cover transition-transform duration-1000 ease-out ${
-            isActive ? 'scale-100' : 'scale-105'
-          }`}
-        />
-      ) : (
-        <img
-          src={service.bgImage || '/images/editorial-jacket.png'}
-          alt={service.title}
-          className={`w-full h-full object-cover transition-transform duration-1000 ease-out ${
-            isActive ? 'scale-100' : 'scale-105'
-          }`}
-          loading="lazy"
-        />
-      )}
-
-      {/* Cinematic Dark & Vignette Overlays for Maximum Typography Legibility */}
-      <div 
-        className="absolute inset-0 bg-black"
-        style={{ opacity: overlayOpacity }}
+      {/* Background Image with Heavy Gaussian Blur & Scale */}
+      <img
+        src={imageSrc}
+        alt=""
+        aria-hidden="true"
+        className="w-full h-full object-cover scale-125 filter blur-[60px] opacity-90 transition-transform duration-700"
+        loading={index <= 1 ? 'eager' : 'lazy'}
       />
-      
-      {/* Radial Vignette (Darker at edges, subtle glow in center) */}
-      <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_0%,rgba(11,11,11,0.65)_70%,#0B0B0B_100%)]" />
 
-      {/* Top & Bottom Seamless Blends */}
-      <div className="absolute inset-x-0 top-0 h-40 bg-gradient-to-b from-[#0B0B0B] via-[#0B0B0B]/80 to-transparent" />
-      <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-[#0B0B0B] via-[#0B0B0B]/80 to-transparent" />
-    </div>
+      {/* Dark overlay for rich cinematic atmosphere and high text contrast */}
+      <div 
+        className="absolute inset-0 bg-black" 
+        style={{ opacity: overlayOpacity }} 
+      />
+
+      {/* Radial vignette: deep center, darker towards edges */}
+      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_0%,rgba(7,7,7,0.7)_65%,#070707_100%)]" />
+
+      {/* Ambient warm orange and golden glows */}
+      <div className="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[650px] h-[650px] rounded-full bg-[#F4510B]/12 blur-[130px] pointer-events-none" />
+      <div className="absolute bottom-1/4 right-1/4 w-[450px] h-[450px] rounded-full bg-[#FF9D00]/10 blur-[130px] pointer-events-none" />
+
+      {/* Top and Bottom edge fades to blend with adjoining sections */}
+      <div className="absolute inset-x-0 top-0 h-36 bg-gradient-to-b from-[#0B0B0B] via-[#0B0B0B]/80 to-transparent" />
+      <div className="absolute inset-x-0 bottom-0 h-36 bg-gradient-to-t from-[#0B0B0B] via-[#0B0B0B]/80 to-transparent" />
+    </motion.div>
   );
 };
 
+// ---------------------------------------------------------------------------
+// 2. Centered Floating Service Card
+// ---------------------------------------------------------------------------
+interface FloatingCardProps {
+  service: ServiceItem;
+  index: number;
+  totalServices: number;
+  scrollYProgress: MotionValue<number>;
+  onSelectServiceForContact?: (category: string) => void;
+}
+
+const FloatingCard: React.FC<FloatingCardProps> = ({
+  service,
+  index,
+  totalServices,
+  scrollYProgress,
+  onSelectServiceForContact,
+}) => {
+  const step = 1 / totalServices;
+  const start = index * step;
+  const center = (index + 0.5) * step;
+  const end = (index + 1) * step;
+  const enterStart = Math.max(0, start - 0.04);
+  const enterFull = start + 0.02;
+  const exitStart = end - 0.02;
+  const exitEnd = Math.min(1, end + 0.04);
+
+  // Card Opacity
+  const opacity =
+    index === 0
+      ? useTransform(scrollYProgress, [0, exitStart, exitEnd], [1, 1, 0])
+      : index === totalServices - 1
+      ? useTransform(scrollYProgress, [enterStart, enterFull, 1], [0, 1, 1])
+      : useTransform(scrollYProgress, [enterStart, enterFull, exitStart, exitEnd], [0, 1, 1, 0]);
+
+  // Click / interaction availability: only when visible
+  const pointerEvents = useTransform(opacity, (val) => (val > 0.4 ? 'auto' : 'none'));
+
+  // Distinct entrance and exit animation dynamics for each of the 6 cards
+  const cardY =
+    index === 0
+      ? useTransform(scrollYProgress, [0, center, exitEnd], [0, 0, -45])
+      : index === 1
+      ? useTransform(scrollYProgress, [enterStart, center, exitEnd], [40, 0, -35])
+      : index === 2
+      ? useTransform(scrollYProgress, [enterStart, center, exitEnd], [45, 0, -45])
+      : index === 3
+      ? useTransform(scrollYProgress, [enterStart, center, exitEnd], [35, 0, -35])
+      : index === 4
+      ? useTransform(scrollYProgress, [enterStart, center, exitEnd], [60, 0, -50])
+      : useTransform(scrollYProgress, [enterStart, center, 1], [50, 0, 0]);
+
+  const cardX =
+    index === 1
+      ? useTransform(scrollYProgress, [enterStart, center, exitEnd], [-35, 0, 35])
+      : index === 3
+      ? useTransform(scrollYProgress, [enterStart, center, exitEnd], [35, 0, -35])
+      : 0;
+
+  const cardRotateZ =
+    index === 1
+      ? useTransform(scrollYProgress, [enterStart, center, exitEnd], [-2.5, 0, 2.5])
+      : index === 3
+      ? useTransform(scrollYProgress, [enterStart, center, exitEnd], [2.5, 0, -2.5])
+      : 0;
+
+  const cardRotateX =
+    index === 2
+      ? useTransform(scrollYProgress, [enterStart, center, exitEnd], [6, 0, -6])
+      : 0;
+
+  const cardScale =
+    index === 0
+      ? useTransform(scrollYProgress, [0, center, exitEnd], [1, 1, 0.94])
+      : index === 2
+      ? useTransform(scrollYProgress, [enterStart, center, exitEnd], [0.88, 1, 0.92])
+      : index === 5
+      ? useTransform(scrollYProgress, [enterStart, center, 1], [0.90, 1, 1])
+      : useTransform(scrollYProgress, [enterStart, center, exitEnd], [0.92, 1, 0.94]);
+
+  const cardImageSrc = service.cardImage || service.bgImage || '/images/editorial-jacket.png';
+
+  return (
+    <motion.div
+      style={{
+        opacity,
+        y: cardY,
+        x: cardX,
+        rotateZ: cardRotateZ,
+        rotateX: cardRotateX,
+        scale: cardScale,
+        pointerEvents,
+      }}
+      className="absolute inset-0 flex items-center justify-center p-3 sm:p-4 will-change-transform"
+    >
+      {/* Outer Card Shell with Glassmorphism, Border & Ambient Glow */}
+      <div className="relative w-[88vw] sm:w-[400px] lg:w-[440px] xl:w-[460px] max-w-[460px] h-[min(550px,72dvh)] sm:h-[min(620px,76dvh)] min-h-[460px] rounded-[28px] sm:rounded-[36px] overflow-hidden border border-white/20 shadow-[0_25px_80px_rgba(0,0,0,0.85),0_0_50px_rgba(244,81,11,0.22)] backdrop-blur-xl bg-white/[0.03] flex flex-col justify-between p-5 sm:p-7 select-none transition-shadow duration-500">
+        
+        {/* Full Card Photograph Layer */}
+        <div className="absolute inset-0 w-full h-full pointer-events-none overflow-hidden">
+          <img
+            src={cardImageSrc}
+            alt={service.title}
+            className="w-full h-full object-cover transform scale-105 transition-transform duration-1000 ease-out"
+            loading={index <= 1 ? 'eager' : 'lazy'}
+          />
+
+          {/* Dual Protective Scrim Gradients */}
+          <div className="absolute inset-x-0 top-0 h-44 bg-gradient-to-b from-black/90 via-black/45 to-transparent" />
+          <div className="absolute inset-x-0 bottom-0 h-64 bg-gradient-to-t from-black/95 via-black/70 to-transparent" />
+
+          {/* Inner Border Rim Glow */}
+          <div className="absolute inset-0 rounded-[28px] sm:rounded-[36px] ring-1 ring-inset ring-white/15 pointer-events-none" />
+        </div>
+
+        {/* TOP SECTION: Category Badge, Number, Title & Status Indicator */}
+        <div className="relative z-10">
+          <div className="flex items-center justify-between gap-2">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/55 backdrop-blur-md border border-white/15 text-[10px] sm:text-[11px] font-mono font-bold tracking-widest text-[#FF9D00] uppercase shadow-sm">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#F4510B] animate-pulse" />
+              <span>{service.category}</span>
+            </div>
+            <span className="text-xs font-mono font-bold text-white/75 bg-black/45 px-2.5 py-1 rounded-full border border-white/10 backdrop-blur-sm">
+              0{index + 1}
+            </span>
+          </div>
+
+          {/* Service Title */}
+          <EditableElement
+            id={`svc-title-${service.id}`}
+            section="services"
+            type="text"
+            label={`Service Title 0${index + 1}`}
+            propertyPath={`servicesData.${index}.title`}
+            currentValue={service.title}
+          >
+            <h3 className="text-2xl sm:text-3xl lg:text-[2rem] font-black uppercase tracking-tight text-white mt-3 drop-shadow-[0_2px_12px_rgba(0,0,0,0.9)] leading-tight">
+              {service.title}
+            </h3>
+          </EditableElement>
+
+          {/* Status Indicator (inspired by reference image) */}
+          <div className="inline-flex items-center gap-2 mt-1.5 text-white/80">
+            <span className="inline-block w-3 h-3 rounded-full border-2 border-[#FF9D00] border-t-transparent animate-spin" />
+            <span className="text-[11px] font-mono tracking-wider uppercase text-white/75">
+              Studio Capability · 2026
+            </span>
+          </div>
+        </div>
+
+        {/* MIDDLE SECTION: Description & Deliverable Highlights */}
+        <div className="relative z-10 mt-auto mb-4">
+          <EditableElement
+            id={`svc-desc-${service.id}`}
+            section="services"
+            type="text"
+            label={`Service Description 0${index + 1}`}
+            propertyPath={`servicesData.${index}.description`}
+            currentValue={service.description}
+            options={{ multiline: true }}
+          >
+            <p className="text-xs sm:text-[13px] text-white/90 leading-relaxed drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)] line-clamp-3 font-normal">
+              {service.description}
+            </p>
+          </EditableElement>
+
+          {/* Deliverables Tags Preview */}
+          {service.deliverables && service.deliverables.length > 0 && (
+            <div className="flex flex-wrap gap-1.5 mt-2.5">
+              {service.deliverables.slice(0, 2).map((deliv, dIdx) => (
+                <span
+                  key={dIdx}
+                  className="text-[10px] font-mono px-2.5 py-0.5 rounded-full bg-black/50 backdrop-blur-md border border-white/10 text-white/80 truncate max-w-[210px]"
+                >
+                  ✦ {deliv}
+                </span>
+              ))}
+              {service.deliverables.length > 2 && (
+                <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-white/10 border border-white/10 text-white/60">
+                  +{service.deliverables.length - 2} more
+                </span>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* BOTTOM ACTION BAR: Designer Identity & Action Pill Button */}
+        <div className="relative z-10 flex items-center justify-between gap-3 pt-3 border-t border-white/15">
+          {/* Identity Handle (matching reference image) */}
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-8 h-8 rounded-full overflow-hidden border border-white/30 bg-black/40 shrink-0">
+              <img 
+                src="/images/abid-portrait.png" 
+                alt="Abid Nalakath" 
+                className="w-full h-full object-cover" 
+              />
+            </div>
+            <div className="min-w-0">
+              <p className="text-xs font-bold text-white tracking-wide truncate">@abid_nalakath</p>
+              <p className="text-[10px] font-mono text-white/60 truncate">Active Creative</p>
+            </div>
+          </div>
+
+          {/* White Pill Action Button (matching reference image) */}
+          <a
+            href="#contact"
+            onClick={() => {
+              if (onSelectServiceForContact) {
+                onSelectServiceForContact(service.category);
+              }
+            }}
+            className="inline-flex items-center gap-1.5 px-4 sm:px-5 py-2 sm:py-2.5 rounded-full bg-white hover:bg-[#F4510B] text-black hover:text-white font-bold text-xs uppercase tracking-wider shadow-lg hover:shadow-[#F4510B]/35 hover:scale-105 active:scale-95 transition-all shrink-0"
+          >
+            <span className="text-base font-light leading-none">+</span>
+            <span>More Info</span>
+          </a>
+        </div>
+      </div>
+    </motion.div>
+  );
+};
+
+// ---------------------------------------------------------------------------
+// 3. Main ServicesSection Component
+// ---------------------------------------------------------------------------
 export const ServicesSection: React.FC<ServicesSectionProps> = ({ 
   onSelectServiceForContact 
 }) => {
   const { content } = usePortfolioContent();
-  const services = content.servicesData;
-  const sectionRef = useRef<HTMLElement>(null);
+  const rawServices = content.servicesData || [];
+  // Filter visible services (default to all if not set)
+  const services = rawServices.filter((s) => s.visible !== false);
+  const totalServices = services.length || 6;
 
+  const sectionRef = useRef<HTMLElement>(null);
   const [activeIndex, setActiveIndex] = useState(0);
   const manualOverrideRef = useRef(false);
 
-  // Framer Motion scroll tracking
+  // Framer Motion scroll tracking over the tall scroll track
   const { scrollYProgress } = useScroll({
     target: sectionRef,
     offset: ['start start', 'end end'],
   });
 
-  // Calculate active index from scroll progress (both touch scroll on mobile and wheel on desktop)
+  // Calculate active index continuously from scroll position
   useEffect(() => {
     const unsubscribe = scrollYProgress.on('change', (latest) => {
       if (manualOverrideRef.current) return;
-      const idx = Math.min(5, Math.floor(latest * 6));
+      const idx = Math.min(totalServices - 1, Math.max(0, Math.floor(latest * totalServices)));
       setActiveIndex(idx);
     });
     return () => unsubscribe();
-  }, [scrollYProgress]);
+  }, [scrollYProgress, totalServices]);
 
-  // Orbit rotation based on scroll
-  const orbitRotation = useTransform(scrollYProgress, [0, 1], [0, 720]);
-  const counterOrbitRotation = useTransform(scrollYProgress, [0, 1], [0, -720]);
-
-  // Direct manual jump to service (works smoothly on both mobile touch and desktop click)
+  // Jump to service directly via click/tap on navigation pills
   const handleJumpToService = (idx: number) => {
     manualOverrideRef.current = true;
     setActiveIndex(idx);
@@ -121,7 +342,7 @@ export const ServicesSection: React.FC<ServicesSectionProps> = ({
       const rect = sectionRef.current.getBoundingClientRect();
       const scrollTop = window.scrollY + rect.top;
       const scrollHeight = sectionRef.current.offsetHeight - window.innerHeight;
-      const targetScroll = scrollTop + (idx / 5.5) * scrollHeight;
+      const targetScroll = scrollTop + (idx / Math.max(1, totalServices - 0.5)) * scrollHeight;
       window.scrollTo({ top: targetScroll, behavior: 'smooth' });
     }
     setTimeout(() => {
@@ -129,72 +350,53 @@ export const ServicesSection: React.FC<ServicesSectionProps> = ({
     }, 1200);
   };
 
-  const activeService = services[activeIndex] || services[0];
-  const totalServices = services.length || 6;
   const progressPercent = Math.round(((activeIndex + 1) / totalServices) * 100);
-
-  // Dynamic Word Split: First word in Bold Sans, Second in Editorial Italic Serif
-  const getWordSplit = (svc: ServiceItem) => {
-    if (svc.centralWord) {
-      return svc.centralWord;
-    }
-    const words = svc.title.trim().split(' ');
-    if (words.length === 1) {
-      return { first: words[0].toUpperCase(), second: '', full: words[0].toUpperCase() };
-    }
-    const first = words[0].toUpperCase();
-    const second = words.slice(1).join(' ').toUpperCase();
-    return { first, second, full: `${first} ${second}` };
-  };
-
-  const wordSplit = getWordSplit(activeService);
 
   return (
     <section
       ref={sectionRef}
       id="services"
-      className="relative w-full bg-[#0B0B0B] text-white selection:bg-[#F4510B] selection:text-white overflow-visible touch-pan-y scroll-mt-20 sm:scroll-mt-24"
+      className="relative w-full bg-[#070707] text-white selection:bg-[#F4510B] selection:text-white overflow-visible touch-pan-y scroll-mt-20"
     >
       {/* ========================================================= */}
-      {/* 1. FULLSCREEN IMMERSIVE BACKGROUND MEDIA STACK            */}
+      {/* FULLSCREEN IMMERSIVE BLURRED BACKGROUND MEDIA STACK       */}
+      {/* Matches the active card's image with Gaussian blur        */}
       {/* ========================================================= */}
       <div className="absolute inset-0 w-full h-full overflow-hidden pointer-events-none">
         {services.map((svc, idx) => (
-          <BackgroundMediaLayer
+          <BackgroundLayer
             key={svc.id}
             service={svc}
-            isActive={activeIndex === idx}
+            index={idx}
+            totalServices={totalServices}
+            scrollYProgress={scrollYProgress}
           />
         ))}
-
-        {/* Ambient Brand Color Glow Accents */}
-        <div className="absolute top-1/4 left-1/4 w-[500px] h-[500px] rounded-full bg-[#F4510B]/10 blur-[140px]" />
-        <div className="absolute bottom-1/4 right-1/4 w-[500px] h-[500px] rounded-full bg-[#FF9D00]/10 blur-[140px]" />
       </div>
 
       {/* ========================================================= */}
-      {/* 2. SHARED TOUCH & SCROLL STAGE (Mobile & Desktop)         */}
-      {/* Natural finger scroll scrubbing on mobile, wheel on PC    */}
+      {/* TALL SCROLL TRACK: Each service has its dedicated window  */}
       {/* ========================================================= */}
-      <div className="relative min-h-[380vh] sm:min-h-[420vh] lg:min-h-[460vh]">
-        {/* Sticky Viewport Stage: Pinned perfectly in the viewport */}
-        <div className="sticky top-0 h-[100dvh] w-full flex flex-col justify-between overflow-hidden px-4 sm:px-6 lg:px-8 xl:px-14 pt-20 sm:pt-22 lg:pt-24 pb-4 sm:pb-6 lg:pb-8 xl:pt-26 xl:pb-10 relative z-20 touch-pan-y">
+      <div className="relative min-h-[500vh] sm:min-h-[540vh] lg:min-h-[580vh]">
+        {/* Sticky Viewport Stage: Centered and pinned during scroll */}
+        <div className="sticky top-0 h-[100dvh] w-full flex flex-col justify-between overflow-hidden px-4 sm:px-6 lg:px-8 xl:px-12 pt-20 sm:pt-22 pb-5 sm:pb-6 relative z-20 touch-pan-y">
           
-          {/* Top Bar: Section Title & Fast Jump Navigation */}
-          {/* A. Desktop Header (>= 1024px) */}
-          <header className="hidden lg:flex relative z-30 items-center justify-between border-b border-white/10 pb-5 max-w-7xl mx-auto w-full">
-            <div>
-              <span className="text-xs uppercase tracking-widest text-[#F4510B] font-bold flex items-center gap-2 mb-1">
+          {/* TOP BAR: Section Badge & Fast Jump Navigation */}
+          <header className="relative z-30 flex items-center justify-between gap-3 border-b border-white/10 pb-4 max-w-7xl mx-auto w-full">
+            <div className="flex items-center gap-2.5">
+              <span className="w-2 h-2 rounded-full bg-[#F4510B] animate-pulse" />
+              <span className="text-[11px] sm:text-xs uppercase tracking-widest text-[#F4510B] font-bold flex items-center gap-1.5 font-mono">
                 <Sparkles className="w-3.5 h-3.5" />
-                IMMERSIVE CREATIVE SERVICES
+                <span>IMMERSIVE CREATIVE SERVICES</span>
               </span>
-              <h2 className="text-xl xl:text-2xl font-extrabold text-white tracking-tight">
-                Designing Ideas. <span className="text-white/60 font-normal">Creating Impact.</span>
-              </h2>
+              <span className="text-white/30 hidden sm:inline">|</span>
+              <span className="text-[11px] font-mono font-bold text-[#FF9D00] hidden sm:inline">
+                0{activeIndex + 1} / 0{totalServices}
+              </span>
             </div>
 
             {/* Direct Service Selector Buttons */}
-            <div className="flex items-center gap-2 bg-black/60 border border-white/10 p-1.5 rounded-full backdrop-blur-md shadow-2xl">
+            <div className="flex items-center gap-1.5 bg-black/60 border border-white/10 p-1 rounded-full backdrop-blur-md shadow-2xl overflow-x-auto no-scrollbar">
               {services.map((svc, idx) => {
                 const isActive = activeIndex === idx;
                 return (
@@ -202,7 +404,7 @@ export const ServicesSection: React.FC<ServicesSectionProps> = ({
                     key={svc.id}
                     type="button"
                     onClick={() => handleJumpToService(idx)}
-                    className={`px-3.5 py-1.5 rounded-full text-xs font-mono font-bold transition-all duration-300 flex items-center gap-1.5 ${
+                    className={`px-3 py-1 rounded-full text-xs font-mono font-bold transition-all duration-300 flex items-center gap-1.5 shrink-0 ${
                       isActive
                         ? 'bg-[#F4510B] text-white shadow-lg shadow-[#F4510B]/40 scale-105'
                         : 'text-white/50 hover:text-white hover:bg-white/5'
@@ -210,7 +412,7 @@ export const ServicesSection: React.FC<ServicesSectionProps> = ({
                   >
                     <span>0{idx + 1}</span>
                     <span className="hidden xl:inline text-[11px] font-sans font-semibold">
-                      {svc.shortTitle || svc.title}
+                      {svc.shortTitle || svc.title.split(' ')[0]}
                     </span>
                   </button>
                 );
@@ -218,319 +420,54 @@ export const ServicesSection: React.FC<ServicesSectionProps> = ({
             </div>
           </header>
 
-          {/* B. Mobile & Tablet Header (< 1024px) */}
-          <header className="flex lg:hidden relative z-30 flex-col gap-2 w-full max-w-lg mx-auto">
-            <div className="flex items-center justify-between w-full border-b border-white/10 pb-2">
-              <span className="text-[11px] uppercase tracking-wider text-[#F4510B] font-bold flex items-center gap-1.5">
-                <Sparkles className="w-3 h-3" />
-                IMMERSIVE SERVICES
+          {/* MAIN STAGE: Centered Floating Service Card Experience */}
+          <div className="flex-1 flex items-center justify-center relative z-20 my-auto w-full">
+            {services.map((svc, idx) => (
+              <FloatingCard
+                key={svc.id}
+                service={svc}
+                index={idx}
+                totalServices={totalServices}
+                scrollYProgress={scrollYProgress}
+                onSelectServiceForContact={onSelectServiceForContact}
+              />
+            ))}
+          </div>
+
+          {/* BOTTOM BAR: Designer Pill & Scroll Progress Indicator */}
+          <footer className="relative z-30 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs font-mono text-white/50 pt-3 border-t border-white/10 max-w-7xl mx-auto w-full">
+            {/* Identity pill inspired by reference image */}
+            <div className="flex items-center gap-2.5">
+              <div className="w-6 h-6 rounded-full overflow-hidden border border-white/20 bg-white/5 shrink-0">
+                <img 
+                  src="/images/abid-portrait.png" 
+                  alt="Abid Nalakath" 
+                  className="w-full h-full object-cover" 
+                />
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="text-white/80 font-bold">@abid_nalakath</span>
+                <span className="text-white/30">·</span>
+                <span className="text-white/50 text-[11px]">Creative Direction</span>
+              </div>
+            </div>
+
+            {/* Scroll Progress Indicator */}
+            <div className="flex items-center gap-3">
+              <span className="text-[11px] text-[#FF9D00] flex items-center gap-1.5 font-bold">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#FF9D00] animate-pulse" />
+                SCROLL TO EXPLORE
               </span>
-              <span className="text-[10px] font-mono font-bold text-[#FF9D00] bg-white/5 px-2.5 py-0.5 rounded-full border border-white/10">
+              <div className="w-24 sm:w-32 h-1 bg-white/15 rounded-full overflow-hidden">
+                <div
+                  className="h-full bg-gradient-to-r from-[#F4510B] to-[#FF9D00] transition-all duration-300"
+                  style={{ width: `${progressPercent}%` }}
+                />
+              </div>
+              <span className="text-[11px] font-mono text-white/70">
                 0{activeIndex + 1} / 0{totalServices}
               </span>
             </div>
-
-            {/* Mobile Horizontal Fast Jump Pills */}
-            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 w-full">
-              {services.map((svc, idx) => {
-                const isActive = activeIndex === idx;
-                return (
-                  <button
-                    key={svc.id}
-                    type="button"
-                    onClick={() => handleJumpToService(idx)}
-                    className={`px-2.5 py-1 rounded-full text-[11px] font-mono font-bold shrink-0 transition-all ${
-                      isActive
-                        ? 'bg-[#F4510B] text-white shadow-md shadow-[#F4510B]/40 scale-105'
-                        : 'bg-black/50 border border-white/10 text-white/60 active:bg-white/10'
-                    }`}
-                  >
-                    0{idx + 1} · {svc.shortTitle || svc.title.split(' ')[0]}
-                  </button>
-                );
-              })}
-            </div>
-          </header>
-
-          {/* Main Stage: MASSIVE CENTERED CIRCULAR ANIMATION */}
-          {/* A. Desktop Circular Stage (>= 1024px) */}
-          <div className="hidden lg:flex flex-1 items-center justify-center relative z-20 my-auto">
-            
-            {/* The Perfect Center Circle: 65-75% viewport width, up to 850px max, bounded by viewport height */}
-            <div className="relative w-[min(72vw,68vh)] h-[min(72vw,68vh)] max-w-[800px] max-h-[800px] min-w-[440px] min-h-[440px] rounded-full flex items-center justify-center aspect-square">
-              
-              {/* Outer Dashed Orbit Ring with Glow */}
-              <motion.div 
-                style={{ rotate: orbitRotation }}
-                className="absolute inset-0 rounded-full border border-dashed border-[#F4510B]/35 pointer-events-none"
-              >
-                {/* Orbiting Satellite Dot (Top) */}
-                <div className="absolute -top-2 left-1/2 -translate-x-1/2 w-4 h-4 rounded-full bg-[#F4510B] shadow-[0_0_18px_rgba(244,81,11,1)]" />
-                {/* Orbiting Satellite Dot (Bottom) */}
-                <div className="absolute -bottom-2 left-1/2 -translate-x-1/2 w-3.5 h-3.5 rounded-full bg-[#FF9D00] shadow-[0_0_14px_rgba(255,157,0,0.9)]" />
-                {/* Orbiting Satellite Dot (Right) */}
-                <div className="absolute top-1/2 -right-2 -translate-y-1/2 w-3 h-3 rounded-full bg-[#C63D08] shadow-[0_0_12px_rgba(198,61,8,0.9)]" />
-              </motion.div>
-
-              {/* Middle Concentric Ring */}
-              <div className="absolute inset-6 rounded-full border border-white/10 pointer-events-none" />
-
-              {/* Rotating Circular Typography SVG */}
-              <motion.div 
-                style={{ rotate: counterOrbitRotation }}
-                className="absolute inset-6 pointer-events-none flex items-center justify-center"
-              >
-                <svg viewBox="0 0 600 600" className="w-full h-full animate-[spin_32s_linear_infinite]">
-                  <path
-                    id="centerCircleOrbitText"
-                    d="M 300, 300 m -240, 0 a 240,240 0 1,1 480,0 a 240,240 0 1,1 -480,0"
-                    fill="none"
-                  />
-                  <text className="text-[12px] font-mono uppercase tracking-[0.32em] fill-white/45">
-                    <textPath href="#centerCircleOrbitText" startOffset="0%">
-                      ✦ CREATIVE SERVICES ✦ ABID NALAKATH ✦ IMMERSIVE STUDIO EXPERIENCE ✦
-                    </textPath>
-                  </text>
-                </svg>
-              </motion.div>
-
-              {/* Inner Glowing Backdrop Disc */}
-              <div className="absolute inset-14 rounded-full bg-[#0B0B0B]/75 border border-white/15 backdrop-blur-xl shadow-[0_0_80px_rgba(0,0,0,0.85)] pointer-events-none" />
-
-              {/* Central Dynamic Typography & Service Narrative */}
-              <div className="relative z-10 text-center max-w-lg px-6 flex flex-col items-center justify-center">
-                
-                {/* Active Service Counter Badge */}
-                <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-white/5 border border-white/10 backdrop-blur-md mb-2">
-                  <span className="w-2 h-2 rounded-full bg-[#F4510B] animate-pulse" />
-                  <span className="text-[11px] font-mono font-bold tracking-widest text-[#FF9D00] uppercase">
-                    0{activeIndex + 1} / 0{totalServices} · {activeService.category}
-                  </span>
-                </div>
-
-                {/* Central Massive Word Transition */}
-                <AnimatePresence mode="wait">
-                  <motion.div
-                    key={activeService.id}
-                    initial={{ opacity: 0, y: 24, scale: 0.95 }}
-                    animate={{ opacity: 1, y: 0, scale: 1 }}
-                    exit={{ opacity: 0, y: -24, scale: 1.05 }}
-                    transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-                    className="leading-none text-center"
-                  >
-                    <EditableElement
-                      id={`svc-title-${activeService.id}`}
-                      section="services"
-                      type="text"
-                      label={`Service Title 0${activeIndex + 1}`}
-                      propertyPath={`servicesData.${activeIndex}.title`}
-                      currentValue={activeService.title}
-                    >
-                      <h3 className="flex flex-col items-center justify-center gap-0.5 sm:gap-1">
-                        <span className="text-3xl sm:text-5xl md:text-6xl lg:text-7xl xl:text-8xl font-black uppercase tracking-tight text-white block drop-shadow-[0_10px_25px_rgba(0,0,0,0.8)]">
-                          {wordSplit.first}
-                        </span>
-                        {wordSplit.second && (
-                          <span className="text-3xl sm:text-5xl md:text-6xl lg:text-7xl xl:text-8xl font-serif italic font-normal tracking-wide text-[#FF9D00] block drop-shadow-[0_10px_25px_rgba(0,0,0,0.8)]">
-                            {wordSplit.second}
-                          </span>
-                        )}
-                      </h3>
-                    </EditableElement>
-
-                    {/* Minimalist Service Description Overlay */}
-                    <EditableElement
-                      id={`svc-desc-${activeService.id}`}
-                      section="services"
-                      type="text"
-                      label={`Service Description 0${activeIndex + 1}`}
-                      propertyPath={`servicesData.${activeIndex}.description`}
-                      currentValue={activeService.description}
-                      options={{ multiline: true }}
-                    >
-                      <p className="text-xs sm:text-sm text-white/80 mt-3 max-w-md mx-auto leading-relaxed drop-shadow">
-                        {activeService.description}
-                      </p>
-                    </EditableElement>
-                  </motion.div>
-                </AnimatePresence>
-
-                {/* Interactive CTA Button */}
-                <div className="mt-5 flex items-center justify-center gap-3">
-                  <a
-                    href="#contact"
-                    onClick={() => {
-                      if (onSelectServiceForContact) {
-                        onSelectServiceForContact(activeService.category);
-                      }
-                    }}
-                    className="inline-flex items-center gap-2 px-5 py-2 rounded-full bg-[#F4510B] hover:bg-[#F4510B]/90 text-white text-xs font-bold uppercase tracking-wider shadow-xl shadow-[#F4510B]/35 hover:scale-105 active:scale-95 transition-all"
-                  >
-                    <span>Discuss Project</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </a>
-
-                  <a
-                    href="#projects"
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white/5 hover:bg-white/10 text-white/80 hover:text-white text-xs font-semibold border border-white/10 backdrop-blur-md transition-all"
-                  >
-                    <span>View Projects</span>
-                    <ArrowUpRight className="w-3.5 h-3.5 text-[#FF9D00]" />
-                  </a>
-                </div>
-
-                {/* Progress Indicator at Circle Bottom */}
-                <div className="mt-4 flex items-center justify-center gap-2.5">
-                  <div className="w-28 h-1 bg-white/10 rounded-full overflow-hidden">
-                    <div 
-                      className="h-full bg-gradient-to-r from-[#F4510B] to-[#FF9D00] transition-all duration-300"
-                      style={{ width: `${progressPercent}%` }}
-                    />
-                  </div>
-                  <span className="text-[11px] font-mono font-bold text-white/60">
-                    {progressPercent}%
-                  </span>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* B. Mobile & Tablet Circular Stage (< 1024px) */}
-          <div className="flex lg:hidden flex-1 items-center justify-center relative z-20 my-auto w-full">
-            {/* Perfectly Scaled Circle for Mobile: 70dvw to 50vh, bounded within 380px */}
-            <div className="relative w-[min(88vw,70dvw,48vh)] h-[min(88vw,70dvw,48vh)] max-w-[380px] max-h-[380px] min-w-[280px] min-h-[280px] rounded-full flex items-center justify-center aspect-square my-auto">
-              
-              {/* Outer Dashed Orbit Ring with Rotating Satellite Dots */}
-              <motion.div 
-                style={{ rotate: orbitRotation }}
-                className="absolute inset-0 rounded-full border border-dashed border-[#F4510B]/40 pointer-events-none"
-              >
-                {/* Orbiting Satellite Dot (Top) */}
-                <div className="absolute -top-1.5 left-1/2 -translate-x-1/2 w-3.5 h-3.5 rounded-full bg-[#F4510B] shadow-[0_0_14px_rgba(244,81,11,1)]" />
-                {/* Orbiting Satellite Dot (Bottom) */}
-                <div className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-3 h-3 rounded-full bg-[#FF9D00] shadow-[0_0_12px_rgba(255,157,0,0.9)]" />
-                {/* Orbiting Satellite Dot (Right) */}
-                <div className="absolute top-1/2 -right-1.5 -translate-y-1/2 w-2.5 h-2.5 rounded-full bg-[#C63D08] shadow-[0_0_10px_rgba(198,61,8,0.9)]" />
-              </motion.div>
-
-              {/* Middle Concentric Ring */}
-              <div className="absolute inset-3 sm:inset-4 rounded-full border border-white/10 pointer-events-none" />
-
-              {/* Rotating Circular Typography SVG */}
-              <motion.div 
-                style={{ rotate: counterOrbitRotation }}
-                className="absolute inset-3 sm:inset-4 pointer-events-none flex items-center justify-center"
-              >
-                <svg viewBox="0 0 600 600" className="w-full h-full animate-[spin_32s_linear_infinite]">
-                  <path
-                    id="centerCircleOrbitTextMobile"
-                    d="M 300, 300 m -240, 0 a 240,240 0 1,1 480,0 a 240,240 0 1,1 -480,0"
-                    fill="none"
-                  />
-                  <text className="text-[13px] font-mono uppercase tracking-[0.32em] fill-white/45">
-                    <textPath href="#centerCircleOrbitTextMobile" startOffset="0%">
-                      ✦ CREATIVE SERVICES ✦ ABID NALAKATH ✦ IMMERSIVE STUDIO EXPERIENCE ✦
-                    </textPath>
-                  </text>
-                </svg>
-              </motion.div>
-
-              {/* Inner Glowing Disc */}
-              <div className="absolute inset-7 sm:inset-8 rounded-full bg-[#0B0B0B]/85 border border-white/15 backdrop-blur-xl shadow-[0_0_50px_rgba(0,0,0,0.85)] pointer-events-none" />
-
-              {/* Mobile Service Narrative & Dynamic Typography */}
-              <div className="relative z-10 text-center max-w-[270px] sm:max-w-xs px-3 sm:px-4 flex flex-col items-center justify-center">
-                {/* Category Pill */}
-                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/5 border border-white/10 backdrop-blur-md mb-1.5">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#F4510B] animate-pulse" />
-                  <span className="text-[10px] font-mono font-bold tracking-wider text-[#FF9D00] uppercase">
-                    0{activeIndex + 1} / 0{totalServices} · {activeService.category}
-                  </span>
-                </div>
-
-                {/* Dynamic Service Title */}
-                <AnimatePresence mode="wait">
-                  <motion.div
-                    key={activeService.id}
-                    initial={{ opacity: 0, y: 16, scale: 0.96 }}
-                    animate={{ opacity: 1, y: 0, scale: 1 }}
-                    exit={{ opacity: 0, y: -16, scale: 1.04 }}
-                    transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
-                    className="leading-tight text-center"
-                  >
-                    <h3 className="flex flex-col items-center justify-center gap-0.5">
-                      <span className="text-2xl sm:text-3xl font-black uppercase tracking-tight text-white block drop-shadow-md">
-                        {wordSplit.first}
-                      </span>
-                      {wordSplit.second && (
-                        <span className="text-2xl sm:text-3xl font-serif italic font-normal tracking-wide text-[#FF9D00] block drop-shadow-md">
-                          {wordSplit.second}
-                        </span>
-                      )}
-                    </h3>
-
-                    <p className="text-[11px] sm:text-xs text-white/75 mt-1.5 line-clamp-2 max-w-[220px] sm:max-w-[250px] leading-relaxed mx-auto">
-                      {activeService.description}
-                    </p>
-                  </motion.div>
-                </AnimatePresence>
-
-                {/* CTAs */}
-                <div className="mt-3 flex items-center justify-center gap-2">
-                  <a
-                    href="#contact"
-                    onClick={() => {
-                      if (onSelectServiceForContact) {
-                        onSelectServiceForContact(activeService.category);
-                      }
-                    }}
-                    className="px-3.5 py-1.5 rounded-full bg-[#F4510B] text-white text-[11px] font-bold uppercase tracking-wider shadow-md shadow-[#F4510B]/30 flex items-center gap-1 active:scale-95 transition-all"
-                  >
-                    <span>Discuss</span>
-                    <ArrowRight className="w-3 h-3" />
-                  </a>
-
-                  <a
-                    href="#projects"
-                    className="px-3 py-1.5 rounded-full bg-white/10 text-white/90 text-[11px] font-semibold border border-white/10 active:scale-95 transition-all"
-                  >
-                    <span>Work ↗</span>
-                  </a>
-                </div>
-
-                {/* Progress Bar inside circle */}
-                <div className="mt-2.5 flex items-center justify-center gap-2">
-                  <div className="w-20 h-1 bg-white/10 rounded-full overflow-hidden">
-                    <div
-                      className="h-full bg-gradient-to-r from-[#F4510B] to-[#FF9D00] transition-all duration-300"
-                      style={{ width: `${progressPercent}%` }}
-                    />
-                  </div>
-                  <span className="text-[10px] font-mono text-white/60 font-bold">
-                    {progressPercent}%
-                  </span>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Bottom Footer Bar */}
-          {/* A. Desktop Footer (>= 1024px) */}
-          <footer className="hidden lg:flex relative z-30 items-center justify-between text-xs text-white/40 pt-2 border-t border-white/10 font-mono max-w-7xl mx-auto w-full">
-            <span>ABID NALAKATH CREATIVE STUDIO</span>
-            <span className="flex items-center gap-1.5 text-[#FF9D00]">
-              <span className="w-2 h-2 rounded-full bg-[#FF9D00] animate-pulse" />
-              SCROLL TO EXPLORE ALL 6 SERVICES
-            </span>
-          </footer>
-
-          {/* B. Mobile Footer (< 1024px) */}
-          <footer className="flex lg:hidden relative z-30 items-center justify-between text-[11px] text-white/50 pt-2 border-t border-white/10 font-mono w-full max-w-lg mx-auto">
-            <span>ABID NALAKATH</span>
-            <span className="flex items-center gap-1.5 text-[#FF9D00]">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#FF9D00] animate-pulse" />
-              SWIPE TO EXPLORE · 0{activeIndex + 1}/0{totalServices}
-            </span>
           </footer>
         </div>
       </div>

@@ -35,6 +35,8 @@ export interface ServiceItem {
   accentGradient: string;
   bgImage?: string;
   bgVideo?: string;
+  cardImage?: string;
+  visible?: boolean;
   overlayOpacity?: number;
   centralWord?: {
     first: string;
