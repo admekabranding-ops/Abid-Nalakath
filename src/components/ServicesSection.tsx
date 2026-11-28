@@ -11,8 +11,60 @@ interface ServicesSectionProps {
 }
 
 // ---------------------------------------------------------------------------
+// Service Glow Themes (Strictly Abid Nalakath Brand Colors: #F4510B, #FF9D00, #C63D08, #651B0D)
+// ---------------------------------------------------------------------------
+interface GlowTheme {
+  primary: string;
+  secondary: string;
+  rgb: { r: number; g: number; b: number };
+}
+
+const SERVICE_GLOW_THEMES: GlowTheme[] = [
+  {
+    // 01 Graphic Design: Warm Tangerine Flame
+    primary: '#F4510B',
+    secondary: '#FF9D00',
+    rgb: { r: 244, g: 81, b: 11 },
+  },
+  {
+    // 02 Brand Identity: Vibrant Radiant Orange
+    primary: '#FF5A1F',
+    secondary: '#FF9D00',
+    rgb: { r: 255, g: 90, b: 31 },
+  },
+  {
+    // 03 AI Video Production: Golden Amber Flare
+    primary: '#FF9D00',
+    secondary: '#C63D08',
+    rgb: { r: 255, g: 157, b: 0 },
+  },
+  {
+    // 04 Web Experiences: Electric Bright Orange
+    primary: '#F4510B',
+    secondary: '#FFFFFF',
+    rgb: { r: 244, g: 81, b: 11 },
+  },
+  {
+    // 05 Application Design: Deep Burnt Crimson
+    primary: '#C63D08',
+    secondary: '#FF9D00',
+    rgb: { r: 198, g: 61, b: 8 },
+  },
+  {
+    // 06 Performance Marketing: Solar Orange
+    primary: '#FF5A1F',
+    secondary: '#F4510B',
+    rgb: { r: 255, g: 90, b: 31 },
+  },
+];
+
+const getGlowTheme = (index: number): GlowTheme => {
+  return SERVICE_GLOW_THEMES[index % SERVICE_GLOW_THEMES.length];
+};
+
+// ---------------------------------------------------------------------------
 // 1. Fullscreen Blurred Background Layer
-// Synchronized with the active 3D card via smooth crossfading
+// Synchronized with the active 3D card via smooth continuous crossfading
 // ---------------------------------------------------------------------------
 interface BackgroundLayerProps {
   service: ServiceItem;
@@ -27,6 +79,8 @@ const BackgroundLayer: React.FC<BackgroundLayerProps> = ({
   totalServices,
   scrollYProgress,
 }) => {
+  const theme = getGlowTheme(index);
+
   // Calculate continuous opacity based on distance from current float index
   const opacity = useTransform(scrollYProgress, (p) => {
     const floatIndex = p * Math.max(1, totalServices - 1);
@@ -36,7 +90,7 @@ const BackgroundLayer: React.FC<BackgroundLayerProps> = ({
   });
 
   const imageSrc = service.bgImage || service.cardImage || '/images/editorial-jacket.png';
-  const overlayOpacity = service.overlayOpacity ?? 0.65;
+  const overlayOpacity = service.overlayOpacity ?? 0.68;
 
   return (
     <motion.div
@@ -48,7 +102,7 @@ const BackgroundLayer: React.FC<BackgroundLayerProps> = ({
         src={imageSrc}
         alt=""
         aria-hidden="true"
-        className="w-full h-full object-cover scale-125 filter blur-[60px] opacity-90 transition-transform duration-700"
+        className="w-full h-full object-cover scale-125 filter blur-[70px] opacity-90 transition-transform duration-700"
         loading={index <= 1 ? 'eager' : 'lazy'}
       />
 
@@ -59,11 +113,17 @@ const BackgroundLayer: React.FC<BackgroundLayerProps> = ({
       />
 
       {/* Radial vignette: deep center, darker towards edges */}
-      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_0%,rgba(7,7,7,0.7)_65%,#070707_100%)]" />
+      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_0%,rgba(7,7,7,0.72)_65%,#070707_100%)]" />
 
-      {/* Ambient warm orange and golden glows */}
-      <div className="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[650px] h-[650px] rounded-full bg-[#F4510B]/12 blur-[130px] pointer-events-none" />
-      <div className="absolute bottom-1/4 right-1/4 w-[450px] h-[450px] rounded-full bg-[#FF9D00]/10 blur-[130px] pointer-events-none" />
+      {/* Synchronized brand-colored ambient bloom behind the 3D stack */}
+      <div 
+        className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[720px] h-[720px] rounded-full blur-[140px] pointer-events-none"
+        style={{ backgroundColor: `${theme.primary}22` }}
+      />
+      <div 
+        className="absolute bottom-1/4 right-1/4 w-[500px] h-[500px] rounded-full blur-[130px] pointer-events-none"
+        style={{ backgroundColor: `${theme.secondary}15` }}
+      />
 
       {/* Top and Bottom edge fades to blend with adjoining sections */}
       <div className="absolute inset-x-0 top-0 h-36 bg-gradient-to-b from-[#0B0B0B] via-[#0B0B0B]/80 to-transparent" />
@@ -73,8 +133,8 @@ const BackgroundLayer: React.FC<BackgroundLayerProps> = ({
 };
 
 // ---------------------------------------------------------------------------
-// 2. 3D Perspective Stacked Card Component
-// Implements 3D album / card carousel physics with rotateY, translateZ, scale
+// 2. 3D Perspective Glowing Stacked Card Component
+// Multi-card arrangement matching Spotify-style stacked album reference
 // ---------------------------------------------------------------------------
 interface Card3DProps {
   service: ServiceItem;
@@ -97,88 +157,157 @@ const Card3D: React.FC<Card3DProps> = ({
   onSelectServiceForContact,
   onCardClick,
 }) => {
+  const theme = getGlowTheme(index);
   const floatIndex = useTransform(scrollYProgress, (p) => p * Math.max(1, totalServices - 1));
 
-  // Horizontal X translation in 3D stack
+  // Closeness to center (1.0 = dead center, 0.0 = >= 1 step away)
+  const closeness = useTransform(floatIndex, (fIdx) => {
+    const diff = Math.abs(fIdx - index);
+    return Math.max(0, 1 - diff);
+  });
+
+  // 1. Horizontal X translation:
+  // Desktop: Fanned out with progressive spacing so 5 cards are simultaneously visible
+  // Mobile: Center card prominent, immediate neighbors peek in without horizontal overflow
   const x = useTransform(floatIndex, (fIdx) => {
     const diff = fIdx - index;
-    const baseSpacing = isMobile
-      ? Math.min(160, Math.max(125, windowWidth * 0.38))
-      : Math.min(300, Math.max(240, windowWidth * 0.2));
+    if (isMobile) {
+      const mobileSpacing = Math.min(145, Math.max(120, windowWidth * 0.36));
+      return -diff * mobileSpacing;
+    }
 
+    // Desktop 5-card fan spacing
+    const baseSpacing = Math.min(260, Math.max(220, windowWidth * 0.17));
     if (Math.abs(diff) <= 1) {
       return -diff * baseSpacing;
     }
     const sign = Math.sign(diff);
     const extra = Math.abs(diff) - 1;
-    return -sign * (baseSpacing + extra * (baseSpacing * 0.75));
+    return -sign * (baseSpacing + extra * (baseSpacing * 0.78));
   });
 
-  // Z depth translation: center card pops forward, side cards push back into depth
+  // 2. Z depth translation:
+  // Center card pops forward (+50px), side cards step back into deep perspective
   const z = useTransform(floatIndex, (fIdx) => {
     const diff = fIdx - index;
     const absDiff = Math.abs(diff);
-    const zStep = isMobile ? 95 : 140;
-    if (absDiff < 0.5) {
-      return 40 - absDiff * 30;
+    if (isMobile) {
+      return 30 - absDiff * 90;
     }
-    return 25 - absDiff * zStep;
+    // Desktop:
+    // Center: +50px
+    // 1st side card (absDiff = 1): -120px
+    // 2nd side card (absDiff = 2): -260px
+    if (absDiff < 0.4) {
+      return 50 - absDiff * 30;
+    }
+    return 40 - absDiff * 145;
   });
 
-  // 3D rotation around Y axis:
-  // Left cards (diff > 0) rotate positive Y (turning right edge toward center)
-  // Right cards (diff < 0) rotate negative Y (turning left edge toward center)
-  // Center card (diff = 0) faces straight forward
+  // 3. 3D rotation around Y axis:
+  // Center card: 0deg (perfectly flat facing viewer)
+  // Left cards (diff > 0): positive rotateY (turned inward toward center)
+  // Right cards (diff < 0): negative rotateY (turned inward toward center)
   const rotateY = useTransform(floatIndex, (fIdx) => {
     const diff = fIdx - index;
-    const maxRot = isMobile ? 24 : 38;
-    if (Math.abs(diff) < 0.08) return 0;
+    const absDiff = Math.abs(diff);
+    const maxRot = isMobile ? 18 : 36;
+    if (absDiff < 0.05) return 0;
     const sign = Math.sign(diff);
-    const rot = Math.min(maxRot, 12 + (Math.abs(diff) - 0.08) * 26);
+    const rot = Math.min(maxRot, 14 + (absDiff - 0.05) * 16);
     return sign * rot;
   });
 
-  // Scale: Center card is 1.0, side cards progressively scale down
+  // 4. Progressive Scale:
+  // Center: 1.0, 1st side: ~0.84, 2nd side: ~0.70
   const scale = useTransform(floatIndex, (fIdx) => {
     const diff = fIdx - index;
     const absDiff = Math.abs(diff);
-    return Math.max(0.68, 1 - absDiff * 0.15);
+    if (isMobile) {
+      return Math.max(0.82, 1 - absDiff * 0.14);
+    }
+    return Math.max(0.66, 1 - absDiff * 0.16);
   });
 
-  // Opacity: Center and adjacent cards are visible, outer cards fade into stack
+  // 5. Visibility / Opacity:
+  // Desktop: 5 cards (absDiff <= 2.2) visible in stack
+  // Mobile: Center + 2 immediate neighbors visible (absDiff <= 1.25)
   const opacity = useTransform(floatIndex, (fIdx) => {
     const diff = fIdx - index;
     const absDiff = Math.abs(diff);
-    if (absDiff > 2.6) return 0;
-    if (absDiff <= 1) return 1;
-    return Math.max(0, 1 - (absDiff - 1) * 0.55);
+    if (isMobile) {
+      if (absDiff > 1.35) return 0;
+      if (absDiff <= 0.8) return 1;
+      return Math.max(0, 1 - (absDiff - 0.8) * 1.8);
+    }
+    // Desktop
+    if (absDiff > 2.8) return 0;
+    if (absDiff <= 1.2) return 1;
+    return Math.max(0, 1 - (absDiff - 1.2) * 0.65);
   });
 
-  // Dynamic Z-Index: Center card sits at highest elevation (50), sides at 40, 30...
+  // 6. Dynamic Z-Index:
+  // Center card: 50, 1st neighbors: 40, 2nd neighbors: 30
   const zIndex = useTransform(floatIndex, (fIdx) => {
     const diff = fIdx - index;
     const absDiff = Math.abs(diff);
     return Math.round(50 - absDiff * 10);
   });
 
-  // Depth blur and lighting: side cards have subtle depth blur and dimming
+  // 7. Depth Scrim & Lighting Filter:
+  // Center card is 100% sharp and bright.
+  // Side cards receive soft atmospheric dimming and subtle depth blur
   const filter = useTransform(floatIndex, (fIdx) => {
     const diff = fIdx - index;
     const absDiff = Math.abs(diff);
-    const brightness = Math.max(0.48, 1 - absDiff * 0.32);
-    const blur = Math.min(2.0, absDiff * 0.6);
+    const brightness = Math.max(0.48, 1 - absDiff * 0.28);
+    const blur = Math.min(isMobile ? 1.0 : 1.8, absDiff * 0.6);
     return `brightness(${brightness.toFixed(2)}) blur(${blur.toFixed(1)}px)`;
   });
 
-  // Dynamic Ambient Glow: Active center card radiates vibrant brand orange glow
-  const boxShadow = useTransform(floatIndex, (fIdx) => {
-    const diff = fIdx - index;
-    const absDiff = Math.abs(diff);
-    if (absDiff < 0.4) {
-      return '0 25px 60px -15px rgba(0,0,0,0.85), 0 0 50px rgba(244,81,11,0.28)';
+  // 8. DYNAMIC LUMINOUS GLOW EFFECT (CRITICAL REQUIREMENT):
+  // Strong luminous ambient glow and illuminated edge when center
+  // Soft, subtle glow when pushed back into side stacks
+  const boxShadow = useTransform(closeness, (c) => {
+    const { r, g, b } = theme.rgb;
+    if (c > 0.5) {
+      // Transitioning to active center card: intense multi-tiered luminous glow
+      const t = (c - 0.5) / 0.5;
+      const spread1 = Math.round(25 + t * 40); // 25px -> 65px
+      const spread2 = Math.round(50 + t * 70); // 50px -> 120px
+      const alpha1 = (0.22 + t * 0.28).toFixed(2); // 0.22 -> 0.50
+      const alpha2 = (0.10 + t * 0.18).toFixed(2); // 0.10 -> 0.28
+      const rimAlpha = (0.35 + t * 0.45).toFixed(2); // 0.35 -> 0.80
+
+      return `0 0 0 1px rgba(${r},${g},${b},${rimAlpha}), 0 0 ${spread1}px 4px rgba(${r},${g},${b},${alpha1}), 0 0 ${spread2}px 15px rgba(${r},${g},${b},${alpha2}), 0 30px 70px -15px rgba(0,0,0,0.95)`;
+    } else {
+      // Side cards: gentle, subdued illuminated rim and subtle depth shadow
+      const t = c / 0.5;
+      const { r, g, b } = theme.rgb;
+      const spread = Math.round(15 * t);
+      const alpha = (0.12 * t).toFixed(2);
+      const rimAlpha = (0.12 + t * 0.15).toFixed(2);
+
+      return `0 0 0 1px rgba(255,255,255,${rimAlpha}), 0 0 ${spread}px rgba(${r},${g},${b},${alpha}), 0 18px 45px rgba(0,0,0,0.85)`;
     }
-    return '0 15px 40px rgba(0,0,0,0.8)';
   });
+
+  // Dynamic Border Color: illuminates vibrantly in active service brand color
+  const borderColor = useTransform(closeness, (c) => {
+    const { r, g, b } = theme.rgb;
+    if (c > 0.5) {
+      const t = (c - 0.5) / 0.5;
+      return `rgba(${r},${g},${b},${(0.4 + t * 0.55).toFixed(2)})`;
+    }
+    return 'rgba(255,255,255,0.12)';
+  });
+
+  // Background Ambient Disc behind card
+  const ambientAuraOpacity = useTransform(closeness, (c) => {
+    return c > 0.3 ? (c - 0.3) / 0.7 * 0.65 : 0;
+  });
+
+  const ambientAuraScale = useTransform(closeness, [0, 1], [0.85, 1.15]);
 
   const cursor = useTransform(floatIndex, (fIdx) => {
     const diff = fIdx - index;
@@ -188,7 +317,6 @@ const Card3D: React.FC<Card3DProps> = ({
   const cardImageSrc = service.cardImage || service.bgImage || '/images/editorial-jacket.png';
 
   const handleClick = (e: React.MouseEvent) => {
-    // If user clicked the side card, bring it to center
     const currentFloat = scrollYProgress.get() * Math.max(1, totalServices - 1);
     const diff = Math.abs(currentFloat - index);
     if (diff > 0.3) {
@@ -213,11 +341,27 @@ const Card3D: React.FC<Card3DProps> = ({
       }}
       className="absolute flex items-center justify-center will-change-transform select-none"
     >
-      {/* 3D Glassmorphic Card Frame */}
+      {/* Dynamic Ambient Light Aura Behind Card */}
       <motion.div
-        style={{ boxShadow }}
-        className="relative w-[78vw] sm:w-[360px] lg:w-[380px] xl:w-[400px] max-w-[400px] h-[min(510px,65dvh)] sm:h-[min(580px,72dvh)] min-h-[440px] rounded-[26px] sm:rounded-[32px] bg-[#111114]/95 border border-white/15 p-4 sm:p-5 flex flex-col justify-between overflow-hidden backdrop-blur-xl transition-colors duration-300"
+        style={{
+          opacity: ambientAuraOpacity,
+          scale: ambientAuraScale,
+          background: `radial-gradient(ellipse at center, ${theme.primary} 0%, ${theme.secondary}30 45%, transparent 70%)`,
+        }}
+        className="absolute -inset-10 -z-10 rounded-[48px] blur-3xl pointer-events-none will-change-transform"
+      />
+
+      {/* 3D Glassmorphic Card Frame with Illuminated Border & Dynamic Glow */}
+      <motion.div
+        style={{ 
+          boxShadow,
+          borderColor,
+        }}
+        className="relative w-[78vw] sm:w-[360px] lg:w-[380px] xl:w-[400px] max-w-[400px] h-[min(510px,65dvh)] sm:h-[min(580px,72dvh)] min-h-[440px] rounded-[26px] sm:rounded-[32px] bg-[#0E0E12]/95 border p-4 sm:p-5 flex flex-col justify-between overflow-hidden backdrop-blur-2xl transition-[border-color,background-color] duration-300"
       >
+        {/* Subtle Top-Edge Highlight Sheen (Glassmorphic Polish) */}
+        <div className="absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-white/35 to-transparent pointer-events-none z-10" />
+
         {/* Top Photographic Artwork Container (Album Card Visual) */}
         <div className="relative w-full aspect-[4/3] sm:aspect-[1.18/1] rounded-[18px] sm:rounded-[22px] overflow-hidden bg-black/60 shrink-0">
           <img
@@ -236,9 +380,15 @@ const Card3D: React.FC<Card3DProps> = ({
             0{index + 1}
           </span>
 
-          {/* Category Pill (Top Right) */}
-          <div className="absolute top-3 right-3 px-2.5 py-1 rounded-full bg-black/60 backdrop-blur-md border border-white/15 text-[10px] font-mono font-bold tracking-widest text-[#FF9D00] uppercase shadow-sm flex items-center gap-1.5 pointer-events-none">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#F4510B] animate-pulse" />
+          {/* Category Pill with Ambient Pulse (Top Right) */}
+          <div 
+            className="absolute top-3 right-3 px-2.5 py-1 rounded-full bg-black/60 backdrop-blur-md border border-white/15 text-[10px] font-mono font-bold tracking-widest uppercase shadow-sm flex items-center gap-1.5 pointer-events-none"
+            style={{ color: theme.secondary }}
+          >
+            <span 
+              className="w-1.5 h-1.5 rounded-full animate-pulse" 
+              style={{ backgroundColor: theme.primary }}
+            />
             <span>{service.category}</span>
           </div>
 
@@ -390,6 +540,7 @@ export const ServicesSection: React.FC<ServicesSectionProps> = ({
   };
 
   const progressPercent = Math.round(((activeIndex + 1) / totalServices) * 100);
+  const activeTheme = getGlowTheme(activeIndex);
 
   return (
     <section
@@ -421,13 +572,22 @@ export const ServicesSection: React.FC<ServicesSectionProps> = ({
           {/* TOP BAR: Section Title & Fast Jump Navigation */}
           <header className="relative z-30 flex items-center justify-between gap-3 border-b border-white/10 pb-4 max-w-7xl mx-auto w-full">
             <div className="flex items-center gap-2.5">
-              <span className="w-2 h-2 rounded-full bg-[#F4510B] animate-pulse" />
-              <span className="text-[11px] sm:text-xs uppercase tracking-widest text-[#F4510B] font-bold flex items-center gap-1.5 font-mono">
+              <span 
+                className="w-2 h-2 rounded-full animate-pulse transition-colors duration-300" 
+                style={{ backgroundColor: activeTheme.primary }}
+              />
+              <span 
+                className="text-[11px] sm:text-xs uppercase tracking-widest font-bold flex items-center gap-1.5 font-mono transition-colors duration-300"
+                style={{ color: activeTheme.primary }}
+              >
                 <Sparkles className="w-3.5 h-3.5" />
-                <span>3D PERSPECTIVE SERVICES</span>
+                <span>3D GLOWING SERVICES</span>
               </span>
               <span className="text-white/30 hidden sm:inline">|</span>
-              <span className="text-[11px] font-mono font-bold text-[#FF9D00] hidden sm:inline">
+              <span 
+                className="text-[11px] font-mono font-bold hidden sm:inline transition-colors duration-300"
+                style={{ color: activeTheme.secondary }}
+              >
                 0{activeIndex + 1} / 0{totalServices}
               </span>
             </div>
@@ -436,6 +596,7 @@ export const ServicesSection: React.FC<ServicesSectionProps> = ({
             <div className="flex items-center gap-1.5 bg-black/60 border border-white/10 p-1 rounded-full backdrop-blur-md shadow-2xl overflow-x-auto no-scrollbar">
               {services.map((svc, idx) => {
                 const isActive = activeIndex === idx;
+                const theme = getGlowTheme(idx);
                 return (
                   <button
                     key={svc.id}
@@ -443,9 +604,13 @@ export const ServicesSection: React.FC<ServicesSectionProps> = ({
                     onClick={() => handleJumpToService(idx)}
                     className={`px-3 py-1 rounded-full text-xs font-mono font-bold transition-all duration-300 flex items-center gap-1.5 shrink-0 ${
                       isActive
-                        ? 'bg-[#F4510B] text-white shadow-lg shadow-[#F4510B]/40 scale-105'
+                        ? 'text-white shadow-lg scale-105'
                         : 'text-white/50 hover:text-white hover:bg-white/5'
                     }`}
+                    style={isActive ? {
+                      backgroundColor: theme.primary,
+                      boxShadow: `0 4px 16px ${theme.primary}60`,
+                    } : {}}
                   >
                     <span>0{idx + 1}</span>
                     <span className="hidden xl:inline text-[11px] font-sans font-semibold">
@@ -461,7 +626,7 @@ export const ServicesSection: React.FC<ServicesSectionProps> = ({
           <div 
             className="flex-1 flex items-center justify-center relative z-20 my-auto w-full overflow-visible"
             style={{
-              perspective: isMobile ? '1000px' : '1400px',
+              perspective: isMobile ? '1000px' : '1500px',
               perspectiveOrigin: '50% 50%',
               transformStyle: 'preserve-3d',
             }}
@@ -499,16 +664,25 @@ export const ServicesSection: React.FC<ServicesSectionProps> = ({
               </div>
             </div>
 
-            {/* Scroll Progress Indicator */}
+            {/* Scroll Progress Indicator with Dynamic Active Glow */}
             <div className="flex items-center gap-3">
-              <span className="text-[11px] text-[#FF9D00] flex items-center gap-1.5 font-bold">
-                <span className="w-1.5 h-1.5 rounded-full bg-[#FF9D00] animate-pulse" />
-                3D CAROUSEL · SCROLL OR CLICK
+              <span 
+                className="text-[11px] flex items-center gap-1.5 font-bold transition-colors duration-300"
+                style={{ color: activeTheme.secondary }}
+              >
+                <span 
+                  className="w-1.5 h-1.5 rounded-full animate-pulse transition-colors duration-300" 
+                  style={{ backgroundColor: activeTheme.primary }}
+                />
+                3D GLOW CAROUSEL · SCROLL OR CLICK
               </span>
               <div className="w-24 sm:w-32 h-1 bg-white/15 rounded-full overflow-hidden">
                 <div
-                  className="h-full bg-gradient-to-r from-[#F4510B] to-[#FF9D00] transition-all duration-300"
-                  style={{ width: `${progressPercent}%` }}
+                  className="h-full transition-all duration-300"
+                  style={{ 
+                    width: `${progressPercent}%`,
+                    background: `linear-gradient(to right, ${activeTheme.primary}, ${activeTheme.secondary})`,
+                  }}
                 />
               </div>
               <span className="text-[11px] font-mono text-white/70">
