@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { motion, useScroll, useTransform, MotionValue } from 'framer-motion';
+import { motion, useScroll, useTransform, useSpring, MotionValue } from 'framer-motion';
 import { usePortfolioContent } from '../context/ContentContext';
 import { EditableElement } from '../admin/EditableElement';
 import { Sparkles } from 'lucide-react';
@@ -9,6 +9,17 @@ interface ServicesSectionProps {
   onOpenVideoModal?: (title: string, videoUrl?: string) => void;
   onSelectServiceForContact?: (serviceName: string) => void;
 }
+
+// ---------------------------------------------------------------------------
+// Circular shortest distance helper so both Left & Right sides always show cards
+// ---------------------------------------------------------------------------
+const getCircularDiff = (floatIndex: number, index: number, total: number): number => {
+  if (total <= 1) return 0;
+  const half = total / 2;
+  let diff = floatIndex - index;
+  diff = (((diff + half) % total) + total) % total - half;
+  return diff;
+};
 
 // ---------------------------------------------------------------------------
 // Service Glow Themes (Strictly Abid Nalakath Brand Colors: #F4510B, #FF9D00, #C63D08, #651B0D)
@@ -28,9 +39,9 @@ const SERVICE_GLOW_THEMES: GlowTheme[] = [
   },
   {
     // 02 Brand Identity: Vibrant Radiant Orange
-    primary: '#FF5A1F',
+    primary: '#F4510B',
     secondary: '#FF9D00',
-    rgb: { r: 255, g: 90, b: 31 },
+    rgb: { r: 244, g: 81, b: 11 },
   },
   {
     // 03 AI Video Production: Golden Amber Flare
@@ -51,10 +62,10 @@ const SERVICE_GLOW_THEMES: GlowTheme[] = [
     rgb: { r: 198, g: 61, b: 8 },
   },
   {
-    // 06 Performance Marketing: Solar Orange
-    primary: '#FF5A1F',
-    secondary: '#F4510B',
-    rgb: { r: 255, g: 90, b: 31 },
+    // 06 Performance Marketing: Radiant Amber-Orange
+    primary: '#F4510B',
+    secondary: '#FF9D00',
+    rgb: { r: 244, g: 81, b: 11 },
   },
 ];
 
@@ -64,13 +75,14 @@ const getGlowTheme = (index: number): GlowTheme => {
 
 // ---------------------------------------------------------------------------
 // 1. Fullscreen Blurred Background Layer
-// Synchronized with the active 3D card via smooth continuous crossfading
+// Synchronized with the active 3D card & entrance phase via smooth crossfading
 // ---------------------------------------------------------------------------
 interface BackgroundLayerProps {
   service: ServiceItem;
   index: number;
   totalServices: number;
   scrollYProgress: MotionValue<number>;
+  enterProgress: MotionValue<number>;
 }
 
 const BackgroundLayer: React.FC<BackgroundLayerProps> = ({
@@ -78,15 +90,18 @@ const BackgroundLayer: React.FC<BackgroundLayerProps> = ({
   index,
   totalServices,
   scrollYProgress,
+  enterProgress,
 }) => {
   const theme = getGlowTheme(index);
 
-  // Calculate continuous opacity based on distance from current float index
-  const opacity = useTransform(scrollYProgress, (p) => {
-    const floatIndex = p * Math.max(1, totalServices - 1);
-    const dist = Math.abs(floatIndex - index);
+  // Calculate continuous opacity based on circular distance and entrance fade-in
+  const opacity = useTransform([scrollYProgress, enterProgress], ([p, ent]) => {
+    const floatIndex = Number(p) * Math.max(1, totalServices - 1);
+    const dist = Math.abs(getCircularDiff(floatIndex, index, totalServices));
     if (dist >= 1.0) return 0;
-    return Math.max(0, 1 - dist);
+    const baseOpacity = Math.max(0, 1 - dist);
+    const enterFade = Math.min(1, Math.max(0, (Number(ent) - 0.15) / 0.7));
+    return baseOpacity * enterFade;
   });
 
   const imageSrc = service.bgImage || service.cardImage || '/images/editorial-jacket.png';
@@ -103,7 +118,7 @@ const BackgroundLayer: React.FC<BackgroundLayerProps> = ({
         alt=""
         aria-hidden="true"
         className="w-full h-full object-cover scale-125 filter blur-[70px] opacity-90 transition-transform duration-700"
-        loading={index <= 1 ? 'eager' : 'lazy'}
+        loading={index <= 2 ? 'eager' : 'lazy'}
       />
 
       {/* Dark overlay for rich cinematic atmosphere and high text contrast */}
@@ -117,12 +132,12 @@ const BackgroundLayer: React.FC<BackgroundLayerProps> = ({
 
       {/* Synchronized brand-colored ambient bloom behind the 3D stack */}
       <div 
-        className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[720px] h-[720px] rounded-full blur-[140px] pointer-events-none"
-        style={{ backgroundColor: `${theme.primary}22` }}
+        className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[780px] h-[780px] rounded-full blur-[150px] pointer-events-none"
+        style={{ backgroundColor: `${theme.primary}26` }}
       />
       <div 
-        className="absolute bottom-1/4 right-1/4 w-[500px] h-[500px] rounded-full blur-[130px] pointer-events-none"
-        style={{ backgroundColor: `${theme.secondary}15` }}
+        className="absolute bottom-1/4 right-1/4 w-[520px] h-[520px] rounded-full blur-[140px] pointer-events-none"
+        style={{ backgroundColor: `${theme.secondary}18` }}
       />
 
       {/* Top and Bottom edge fades to blend with adjoining sections */}
@@ -134,13 +149,15 @@ const BackgroundLayer: React.FC<BackgroundLayerProps> = ({
 
 // ---------------------------------------------------------------------------
 // 2. 3D Perspective Glowing Stacked Card Component
-// Multi-card arrangement matching Spotify-style stacked album reference
+// Multi-card circular 3D carousel + gravity-inspired falling entrance
 // ---------------------------------------------------------------------------
 interface Card3DProps {
   service: ServiceItem;
   index: number;
   totalServices: number;
   scrollYProgress: MotionValue<number>;
+  smoothEnter: MotionValue<number>;
+  prefersReducedMotion: boolean;
   isMobile: boolean;
   windowWidth: number;
   onSelectServiceForContact?: (category: string) => void;
@@ -152,6 +169,8 @@ const Card3D: React.FC<Card3DProps> = ({
   index,
   totalServices,
   scrollYProgress,
+  smoothEnter,
+  prefersReducedMotion,
   isMobile,
   windowWidth,
   onSelectServiceForContact,
@@ -160,165 +179,197 @@ const Card3D: React.FC<Card3DProps> = ({
   const theme = getGlowTheme(index);
   const floatIndex = useTransform(scrollYProgress, (p) => p * Math.max(1, totalServices - 1));
 
-  // Closeness to center (1.0 = dead center, 0.0 = >= 1 step away)
-  const closeness = useTransform(floatIndex, (fIdx) => {
-    const diff = Math.abs(fIdx - index);
-    return Math.max(0, 1 - diff);
+  // Staggered timing for falling entrance based on initial distance from center (Card 01)
+  const initialDist = Math.abs(getCircularDiff(0, index, totalServices));
+  const staggerStart = 0.06 + initialDist * 0.07;
+  const staggerEnd = Math.min(0.98, 0.78 + initialDist * 0.07);
+
+  // Normalized falling progress t (staggered [0..1], preserving only true spring overshoot > 1.0)
+  const getFallT = (ent: number) => {
+    if (prefersReducedMotion) return 1;
+    if (ent >= 1) return ent;
+    return Math.max(0, Math.min(1, (ent - staggerStart) / Math.max(0.1, staggerEnd - staggerStart)));
+  };
+
+  // Closeness to center (1.0 = dead center, 0.0 = >= 1 step away), modulated by landing
+  const closeness = useTransform([floatIndex, smoothEnter], ([fIdx, ent]) => {
+    const diff = Math.abs(getCircularDiff(Number(fIdx), index, totalServices));
+    const baseClose = Math.max(0, 1 - diff);
+    const t = Math.min(1, getFallT(Number(ent)));
+    const glowRamp = t < 0.5 ? 0.25 : 0.25 + ((t - 0.5) / 0.5) * 0.75;
+    return baseClose * glowRamp;
   });
 
-  // 1. Horizontal X translation:
-  // Desktop: Fanned out with progressive spacing so 5 cards are simultaneously visible
-  // Mobile: Center card prominent, immediate neighbors peek in without horizontal overflow
+  // 1. Horizontal X translation in circular 3D fan
   const x = useTransform(floatIndex, (fIdx) => {
-    const diff = fIdx - index;
+    const diff = getCircularDiff(Number(fIdx), index, totalServices);
     if (isMobile) {
-      const mobileSpacing = Math.min(145, Math.max(120, windowWidth * 0.36));
-      return -diff * mobileSpacing;
+      const mobileSpacing = Math.min(148, Math.max(122, windowWidth * 0.36));
+      if (Math.abs(diff) <= 1) return -diff * mobileSpacing;
+      const sign = Math.sign(diff);
+      const extra = Math.abs(diff) - 1;
+      return -sign * (mobileSpacing + extra * (mobileSpacing * 0.72));
     }
 
-    // Desktop 5-card fan spacing
-    const baseSpacing = Math.min(260, Math.max(220, windowWidth * 0.17));
+    const baseSpacing = Math.min(295, Math.max(235, windowWidth * 0.19));
     if (Math.abs(diff) <= 1) {
       return -diff * baseSpacing;
     }
     const sign = Math.sign(diff);
     const extra = Math.abs(diff) - 1;
-    return -sign * (baseSpacing + extra * (baseSpacing * 0.78));
+    return -sign * (baseSpacing + extra * (baseSpacing * 0.76));
   });
 
-  // 2. Z depth translation:
-  // Center card pops forward (+50px), side cards step back into deep perspective
+  // 2. Vertical Y translation (Falling from above with spring overshoot bounce)
+  const y = useTransform(smoothEnter, (ent) => {
+    if (prefersReducedMotion) return 0;
+    const t = getFallT(Number(ent));
+    const dropHeight = isMobile ? -380 : -520;
+    // As t crosses 1.0 (from spring overshoot), (1 - t) goes negative -> subtle downward bounce
+    return (1 - t) * dropHeight;
+  });
+
+  // 3. Z depth translation: center card pops forward (+65px), side cards step back
   const z = useTransform(floatIndex, (fIdx) => {
-    const diff = fIdx - index;
+    const diff = getCircularDiff(Number(fIdx), index, totalServices);
     const absDiff = Math.abs(diff);
     if (isMobile) {
-      return 30 - absDiff * 90;
+      return 35 - absDiff * 95;
     }
-    // Desktop:
-    // Center: +50px
-    // 1st side card (absDiff = 1): -120px
-    // 2nd side card (absDiff = 2): -260px
     if (absDiff < 0.4) {
-      return 50 - absDiff * 30;
+      return 65 - absDiff * 35;
     }
-    return 40 - absDiff * 145;
+    return 45 - absDiff * 145;
   });
 
-  // 3. 3D rotation around Y axis:
-  // Center card: 0deg (perfectly flat facing viewer)
-  // Left cards (diff > 0): positive rotateY (turned inward toward center)
-  // Right cards (diff < 0): negative rotateY (turned inward toward center)
+  // 4. 3D rotation around Y axis (carousel angle)
   const rotateY = useTransform(floatIndex, (fIdx) => {
-    const diff = fIdx - index;
+    const diff = getCircularDiff(Number(fIdx), index, totalServices);
     const absDiff = Math.abs(diff);
     const maxRot = isMobile ? 18 : 36;
     if (absDiff < 0.05) return 0;
     const sign = Math.sign(diff);
-    const rot = Math.min(maxRot, 14 + (absDiff - 0.05) * 16);
+    const rot = Math.min(maxRot, 14 + (absDiff - 0.05) * 14);
     return sign * rot;
   });
 
-  // 4. Progressive Scale:
-  // Center: 1.0, 1st side: ~0.84, 2nd side: ~0.70
-  const scale = useTransform(floatIndex, (fIdx) => {
-    const diff = fIdx - index;
-    const absDiff = Math.abs(diff);
-    if (isMobile) {
-      return Math.max(0.82, 1 - absDiff * 0.14);
-    }
-    return Math.max(0.66, 1 - absDiff * 0.16);
+  // 5. Subtle 3D pitch & roll while falling from above, settling to 0deg
+  const rotateX = useTransform(smoothEnter, (ent) => {
+    if (prefersReducedMotion) return 0;
+    const t = Math.min(1.06, getFallT(Number(ent)));
+    return (1 - t) * 20;
   });
 
-  // 5. Visibility / Opacity:
-  // Desktop: 5 cards (absDiff <= 2.2) visible in stack
-  // Mobile: Center + 2 immediate neighbors visible (absDiff <= 1.25)
-  const opacity = useTransform(floatIndex, (fIdx) => {
-    const diff = fIdx - index;
-    const absDiff = Math.abs(diff);
-    if (isMobile) {
-      if (absDiff > 1.35) return 0;
-      if (absDiff <= 0.8) return 1;
-      return Math.max(0, 1 - (absDiff - 0.8) * 1.8);
-    }
-    // Desktop
-    if (absDiff > 2.8) return 0;
-    if (absDiff <= 1.2) return 1;
-    return Math.max(0, 1 - (absDiff - 1.2) * 0.65);
+  const rotateZ = useTransform(smoothEnter, (ent) => {
+    if (prefersReducedMotion) return 0;
+    const t = Math.min(1.06, getFallT(Number(ent)));
+    const tiltDir = index % 2 === 0 ? -1 : 1;
+    return (1 - t) * tiltDir * 6.5;
   });
 
-  // 6. Dynamic Z-Index:
-  // Center card: 50, 1st neighbors: 40, 2nd neighbors: 30
+  // 6. Progressive Scale (Center: 1.0, Side 1: 0.87, Side 2: 0.75) + landing scale
+  const scale = useTransform([floatIndex, smoothEnter], ([fIdx, ent]) => {
+    const diff = getCircularDiff(Number(fIdx), index, totalServices);
+    const absDiff = Math.abs(diff);
+    const carouselScale = isMobile
+      ? Math.max(0.72, 1 - absDiff * 0.16)
+      : Math.max(0.70, 1 - absDiff * 0.13);
+
+    if (prefersReducedMotion) return carouselScale;
+    const t = Math.min(1.03, getFallT(Number(ent)));
+    const enterScale = 0.86 + t * 0.14;
+    return carouselScale * enterScale;
+  });
+
+  // 7. Opacity: Center = 100%, Side cards = 55%–70%, Back wrap = 0%
+  const opacity = useTransform([floatIndex, smoothEnter], ([fIdx, ent]) => {
+    const diff = getCircularDiff(Number(fIdx), index, totalServices);
+    const absDiff = Math.abs(diff);
+
+    let carouselOpacity = 1;
+    if (isMobile) {
+      if (absDiff > 1.7) carouselOpacity = 0;
+      else if (absDiff <= 0.15) carouselOpacity = 1;
+      else if (absDiff <= 1.0) carouselOpacity = 1 - (absDiff - 0.15) * 0.38; // ~0.68 at diff=1
+      else carouselOpacity = Math.max(0, 0.68 - (absDiff - 1.0) * 0.95);
+    } else {
+      if (absDiff > 2.65) carouselOpacity = 0;
+      else if (absDiff <= 0.15) carouselOpacity = 1;
+      else if (absDiff <= 1.0) carouselOpacity = 1 - (absDiff - 0.15) * 0.36; // ~0.69 at diff=1
+      else if (absDiff <= 2.0) carouselOpacity = 0.69 - (absDiff - 1.0) * 0.13; // ~0.56 at diff=2
+      else carouselOpacity = Math.max(0, 0.56 - (absDiff - 2.0) * 0.88);
+    }
+
+    if (prefersReducedMotion) return carouselOpacity;
+    const t = Math.min(1, Math.max(0, getFallT(Number(ent))));
+    const fallOpacity = Math.min(1, t * 1.45);
+    return carouselOpacity * fallOpacity;
+  });
+
+  // 8. Dynamic Z-Index: Center card sits at highest elevation (50), sides at 40, 30...
   const zIndex = useTransform(floatIndex, (fIdx) => {
-    const diff = fIdx - index;
+    const diff = getCircularDiff(Number(fIdx), index, totalServices);
     const absDiff = Math.abs(diff);
     return Math.round(50 - absDiff * 10);
   });
 
-  // 7. Depth Scrim & Lighting Filter:
-  // Center card is 100% sharp and bright.
-  // Side cards receive soft atmospheric dimming and subtle depth blur
+  // 9. Depth Scrim & Lighting Filter:
+  // Center card is 100% sharp and bright. Side cards are slightly darker with minimal blur
   const filter = useTransform(floatIndex, (fIdx) => {
-    const diff = fIdx - index;
+    const diff = getCircularDiff(Number(fIdx), index, totalServices);
     const absDiff = Math.abs(diff);
-    const brightness = Math.max(0.48, 1 - absDiff * 0.28);
-    const blur = Math.min(isMobile ? 1.0 : 1.8, absDiff * 0.6);
+    const brightness = Math.max(0.52, 1 - absDiff * 0.24);
+    const blur = absDiff <= 0.2 ? 0 : Math.min(isMobile ? 0.8 : 1.2, (absDiff - 0.2) * 0.55);
     return `brightness(${brightness.toFixed(2)}) blur(${blur.toFixed(1)}px)`;
   });
 
-  // 8. DYNAMIC LUMINOUS GLOW EFFECT (CRITICAL REQUIREMENT):
-  // Strong luminous ambient glow and illuminated edge when center
-  // Soft, subtle glow when pushed back into side stacks
+  // 10. Dynamic Luminous Glow & Illuminated Border
   const boxShadow = useTransform(closeness, (c) => {
     const { r, g, b } = theme.rgb;
-    if (c > 0.5) {
-      // Transitioning to active center card: intense multi-tiered luminous glow
-      const t = (c - 0.5) / 0.5;
-      const spread1 = Math.round(25 + t * 40); // 25px -> 65px
-      const spread2 = Math.round(50 + t * 70); // 50px -> 120px
-      const alpha1 = (0.22 + t * 0.28).toFixed(2); // 0.22 -> 0.50
-      const alpha2 = (0.10 + t * 0.18).toFixed(2); // 0.10 -> 0.28
-      const rimAlpha = (0.35 + t * 0.45).toFixed(2); // 0.35 -> 0.80
+    if (c > 0.45) {
+      const t = (c - 0.45) / 0.55;
+      const spread1 = Math.round(28 + t * 44);
+      const spread2 = Math.round(55 + t * 75);
+      const alpha1 = (0.24 + t * 0.28).toFixed(2);
+      const alpha2 = (0.12 + t * 0.18).toFixed(2);
+      const rimAlpha = (0.40 + t * 0.45).toFixed(2);
 
-      return `0 0 0 1px rgba(${r},${g},${b},${rimAlpha}), 0 0 ${spread1}px 4px rgba(${r},${g},${b},${alpha1}), 0 0 ${spread2}px 15px rgba(${r},${g},${b},${alpha2}), 0 30px 70px -15px rgba(0,0,0,0.95)`;
+      return `0 0 0 1.5px rgba(${r},${g},${b},${rimAlpha}), 0 0 ${spread1}px 4px rgba(${r},${g},${b},${alpha1}), 0 0 ${spread2}px 16px rgba(${r},${g},${b},${alpha2}), 0 32px 75px -15px rgba(0,0,0,0.95)`;
     } else {
-      // Side cards: gentle, subdued illuminated rim and subtle depth shadow
-      const t = c / 0.5;
-      const { r, g, b } = theme.rgb;
-      const spread = Math.round(15 * t);
-      const alpha = (0.12 * t).toFixed(2);
-      const rimAlpha = (0.12 + t * 0.15).toFixed(2);
+      const t = c / 0.45;
+      const spread = Math.round(14 * t);
+      const alpha = (0.10 * t).toFixed(2);
+      const rimAlpha = (0.14 + t * 0.16).toFixed(2);
 
       return `0 0 0 1px rgba(255,255,255,${rimAlpha}), 0 0 ${spread}px rgba(${r},${g},${b},${alpha}), 0 18px 45px rgba(0,0,0,0.85)`;
     }
   });
 
-  // Dynamic Border Color: illuminates vibrantly in active service brand color
   const borderColor = useTransform(closeness, (c) => {
     const { r, g, b } = theme.rgb;
-    if (c > 0.5) {
-      const t = (c - 0.5) / 0.5;
-      return `rgba(${r},${g},${b},${(0.4 + t * 0.55).toFixed(2)})`;
+    if (c > 0.45) {
+      const t = (c - 0.45) / 0.55;
+      return `rgba(${r},${g},${b},${(0.45 + t * 0.5).toFixed(2)})`;
     }
-    return 'rgba(255,255,255,0.12)';
+    return 'rgba(255,255,255,0.14)';
   });
 
-  // Background Ambient Disc behind card
   const ambientAuraOpacity = useTransform(closeness, (c) => {
-    return c > 0.3 ? (c - 0.3) / 0.7 * 0.65 : 0;
+    return c > 0.3 ? ((c - 0.3) / 0.7) * 0.7 : 0;
   });
 
-  const ambientAuraScale = useTransform(closeness, [0, 1], [0.85, 1.15]);
+  const ambientAuraScale = useTransform(closeness, [0, 1], [0.85, 1.18]);
 
   const cursor = useTransform(floatIndex, (fIdx) => {
-    const diff = fIdx - index;
-    return Math.abs(diff) > 0.3 ? 'pointer' : 'default';
+    const diff = Math.abs(getCircularDiff(Number(fIdx), index, totalServices));
+    return diff > 0.3 ? 'pointer' : 'default';
   });
 
   const cardImageSrc = service.cardImage || service.bgImage || '/images/editorial-jacket.png';
 
   const handleClick = (e: React.MouseEvent) => {
     const currentFloat = scrollYProgress.get() * Math.max(1, totalServices - 1);
-    const diff = Math.abs(currentFloat - index);
+    const diff = Math.abs(getCircularDiff(currentFloat, index, totalServices));
     if (diff > 0.3) {
       e.stopPropagation();
       onCardClick(index);
@@ -330,8 +381,11 @@ const Card3D: React.FC<Card3DProps> = ({
       onClick={handleClick}
       style={{
         x,
+        y,
         z,
         rotateY,
+        rotateX,
+        rotateZ,
         scale,
         opacity,
         zIndex,
@@ -346,9 +400,9 @@ const Card3D: React.FC<Card3DProps> = ({
         style={{
           opacity: ambientAuraOpacity,
           scale: ambientAuraScale,
-          background: `radial-gradient(ellipse at center, ${theme.primary} 0%, ${theme.secondary}30 45%, transparent 70%)`,
+          background: `radial-gradient(ellipse at center, ${theme.primary} 0%, ${theme.secondary}35 45%, transparent 72%)`,
         }}
-        className="absolute -inset-10 -z-10 rounded-[48px] blur-3xl pointer-events-none will-change-transform"
+        className="absolute -inset-12 -z-10 rounded-[52px] blur-3xl pointer-events-none will-change-transform"
       />
 
       {/* 3D Glassmorphic Card Frame with Illuminated Border & Dynamic Glow */}
@@ -357,32 +411,33 @@ const Card3D: React.FC<Card3DProps> = ({
           boxShadow,
           borderColor,
         }}
-        className="relative w-[78vw] sm:w-[360px] lg:w-[380px] xl:w-[400px] max-w-[400px] h-[min(510px,65dvh)] sm:h-[min(580px,72dvh)] min-h-[440px] rounded-[26px] sm:rounded-[32px] bg-[#0E0E12]/95 border p-4 sm:p-5 flex flex-col justify-between overflow-hidden backdrop-blur-2xl transition-[border-color,background-color] duration-300"
+        className="relative w-[78vw] sm:w-[390px] lg:w-[420px] xl:w-[445px] max-w-[445px] h-[min(470px,61dvh)] sm:h-[min(560px,68dvh)] min-h-[410px] rounded-[28px] sm:rounded-[32px] bg-gradient-to-b from-[#141418]/95 via-[#0E0E12]/95 to-[#09090C]/98 border p-4 sm:p-5 flex flex-col justify-between overflow-hidden backdrop-blur-2xl transition-[border-color,background-color] duration-300"
       >
-        {/* Subtle Top-Edge Highlight Sheen (Glassmorphic Polish) */}
-        <div className="absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-white/35 to-transparent pointer-events-none z-10" />
+        {/* Subtle Top-Edge Highlight Sheen & Diagonal Glass Reflection */}
+        <div className="absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent pointer-events-none z-10" />
+        <div className="absolute -inset-1/2 bg-gradient-to-br from-white/[0.04] via-transparent to-transparent rotate-12 pointer-events-none z-10" />
 
         {/* Top Photographic Artwork Container (Album Card Visual) */}
-        <div className="relative w-full aspect-[4/3] sm:aspect-[1.18/1] rounded-[18px] sm:rounded-[22px] overflow-hidden bg-black/60 shrink-0">
+        <div className="relative w-full aspect-[4/3] sm:aspect-[1.18/1] rounded-[20px] sm:rounded-[24px] overflow-hidden bg-black/60 shrink-0">
           <img
             src={cardImageSrc}
             alt={service.title}
             className="w-full h-full object-cover transform scale-105 transition-transform duration-700 ease-out"
-            loading={index <= 1 ? 'eager' : 'lazy'}
+            loading={index <= 2 ? 'eager' : 'lazy'}
           />
 
           {/* Dual Protective Scrim Gradients */}
           <div className="absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-black/80 via-black/30 to-transparent pointer-events-none" />
           <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/85 via-black/40 to-transparent pointer-events-none" />
 
-          {/* Stylized Number Watermark (Top Left - matching reference image) */}
+          {/* Stylized Number Watermark (Top Left) */}
           <span className="absolute top-3 left-3 text-3xl sm:text-4xl font-black text-white/35 font-mono drop-shadow-md select-none pointer-events-none">
             0{index + 1}
           </span>
 
           {/* Category Pill with Ambient Pulse (Top Right) */}
           <div 
-            className="absolute top-3 right-3 px-2.5 py-1 rounded-full bg-black/60 backdrop-blur-md border border-white/15 text-[10px] font-mono font-bold tracking-widest uppercase shadow-sm flex items-center gap-1.5 pointer-events-none"
+            className="absolute top-3 right-3 px-2.5 py-1 rounded-full bg-black/65 backdrop-blur-md border border-white/15 text-[10px] font-mono font-bold tracking-widest uppercase shadow-sm flex items-center gap-1.5 pointer-events-none"
             style={{ color: theme.secondary }}
           >
             <span 
@@ -393,11 +448,11 @@ const Card3D: React.FC<Card3DProps> = ({
           </div>
 
           {/* Inner Border Rim */}
-          <div className="absolute inset-0 rounded-[18px] sm:rounded-[22px] ring-1 ring-inset ring-white/15 pointer-events-none" />
+          <div className="absolute inset-0 rounded-[20px] sm:rounded-[24px] ring-1 ring-inset ring-white/15 pointer-events-none" />
         </div>
 
         {/* Middle Typography Section (Below Artwork) */}
-        <div className="mt-3 flex-1 flex flex-col justify-center min-w-0">
+        <div className="mt-3.5 flex-1 flex flex-col justify-center min-w-0 relative z-10">
           {/* Service Title */}
           <EditableElement
             id={`svc-title-${service.id}`}
@@ -407,7 +462,7 @@ const Card3D: React.FC<Card3DProps> = ({
             propertyPath={`servicesData.${index}.title`}
             currentValue={service.title}
           >
-            <h3 className="text-lg sm:text-xl md:text-2xl font-black uppercase tracking-tight text-white truncate drop-shadow-sm leading-tight">
+            <h3 className="text-xl sm:text-2xl md:text-[26px] font-black uppercase tracking-tight text-white truncate drop-shadow-sm leading-tight">
               {service.title}
             </h3>
           </EditableElement>
@@ -422,19 +477,19 @@ const Card3D: React.FC<Card3DProps> = ({
             currentValue={service.description}
             options={{ multiline: true }}
           >
-            <p className="text-xs sm:text-[13px] text-white/70 line-clamp-2 mt-1 leading-relaxed">
+            <p className="text-xs sm:text-[13.5px] text-white/75 line-clamp-2 mt-1.5 leading-relaxed">
               {service.description}
             </p>
           </EditableElement>
 
           {/* Deliverables Mini Tag Preview */}
           {service.deliverables && service.deliverables.length > 0 && (
-            <div className="flex items-center gap-1.5 mt-2 overflow-hidden">
-              <span className="text-[10px] font-mono px-2 py-0.5 rounded-md bg-white/5 border border-white/10 text-white/75 truncate">
+            <div className="flex items-center gap-1.5 mt-2.5 overflow-hidden">
+              <span className="text-[10px] font-mono px-2.5 py-0.5 rounded-md bg-white/5 border border-white/10 text-white/80 truncate">
                 ✦ {service.deliverables[0]}
               </span>
               {service.deliverables.length > 1 && (
-                <span className="text-[10px] font-mono px-1.5 py-0.5 rounded-md bg-white/5 text-white/45 shrink-0">
+                <span className="text-[10px] font-mono px-1.5 py-0.5 rounded-md bg-white/5 text-white/50 shrink-0">
                   +{service.deliverables.length - 1}
                 </span>
               )}
@@ -443,7 +498,7 @@ const Card3D: React.FC<Card3DProps> = ({
         </div>
 
         {/* Bottom Action Row: Artist Identity & Pill Button */}
-        <div className="pt-3 border-t border-white/10 flex items-center justify-between gap-3 shrink-0">
+        <div className="pt-3 border-t border-white/10 flex items-center justify-between gap-3 shrink-0 relative z-10">
           {/* Studio / Designer Badge */}
           <div className="flex items-center gap-2 min-w-0">
             <div className="w-7 h-7 rounded-full overflow-hidden border border-white/25 bg-black/40 shrink-0">
@@ -468,7 +523,7 @@ const Card3D: React.FC<Card3DProps> = ({
                 onSelectServiceForContact(service.category);
               }
             }}
-            className="inline-flex items-center gap-1 px-3.5 sm:px-4 py-1.5 sm:py-2 rounded-full bg-white hover:bg-[#F4510B] text-black hover:text-white font-bold text-[11px] sm:text-xs uppercase tracking-wider shadow-md hover:shadow-[#F4510B]/35 hover:scale-105 active:scale-95 transition-all shrink-0"
+            className="inline-flex items-center gap-1 px-4 sm:px-4.5 py-1.5 sm:py-2 rounded-full bg-white hover:bg-[#F4510B] text-black hover:text-white font-bold text-[11px] sm:text-xs uppercase tracking-wider shadow-md hover:shadow-[#F4510B]/35 hover:scale-105 active:scale-95 transition-all shrink-0"
           >
             <span className="text-sm font-light leading-none">+</span>
             <span>More Info</span>
@@ -494,17 +549,52 @@ export const ServicesSection: React.FC<ServicesSectionProps> = ({
   const [activeIndex, setActiveIndex] = useState(0);
   const manualOverrideRef = useRef(false);
 
-  // Responsive state for perspective spacing
+  // Accessibility & Responsive state
+  const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
   const [windowWidth, setWindowWidth] = useState(typeof window !== 'undefined' ? window.innerWidth : 1200);
   const isMobile = windowWidth < 768;
 
   useEffect(() => {
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    setPrefersReducedMotion(mq.matches);
+    const onMqChange = (e: MediaQueryListEvent) => setPrefersReducedMotion(e.matches);
+    mq.addEventListener('change', onMqChange);
+
     const handleResize = () => setWindowWidth(window.innerWidth);
     window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
+    return () => {
+      mq.removeEventListener('change', onMqChange);
+      window.removeEventListener('resize', handleResize);
+    };
   }, []);
 
-  // Framer Motion scroll tracking
+  // Preload upcoming service card images to prevent blank flashes
+  useEffect(() => {
+    const nextIdx = (activeIndex + 1) % totalServices;
+    const prevIdx = (activeIndex - 1 + totalServices) % totalServices;
+    [nextIdx, prevIdx].forEach((idx) => {
+      const svc = services[idx];
+      if (svc?.cardImage) {
+        const img = new Image();
+        img.src = svc.cardImage;
+      }
+    });
+  }, [activeIndex, services, totalServices]);
+
+  // 1. Entrance scroll progress (Homepage -> Services falling cards)
+  const { scrollYProgress: enterProgress } = useScroll({
+    target: sectionRef,
+    offset: ['start end', 'start start'],
+  });
+
+  // Gravity-inspired spring physics with controlled bounce on settle
+  const smoothEnter = useSpring(enterProgress, {
+    stiffness: 135,
+    damping: 14,
+    mass: 0.9,
+  });
+
+  // 2. Carousel scroll progress (Scrubbing through all 6 services)
   const { scrollYProgress } = useScroll({
     target: sectionRef,
     offset: ['start start', 'end end'],
@@ -556,7 +646,6 @@ export const ServicesSection: React.FC<ServicesSectionProps> = ({
         <div className="sticky top-0 h-[100dvh] w-full flex flex-col justify-between overflow-hidden px-4 sm:px-6 lg:px-8 xl:px-12 pt-20 sm:pt-22 pb-5 sm:pb-6 relative z-20 touch-pan-y">
           
           {/* FULLSCREEN IMMERSIVE BLURRED BACKGROUND MEDIA STACK */}
-          {/* Pinned inside the sticky stage so it covers the viewport throughout scroll */}
           <div className="absolute inset-0 w-full h-full overflow-hidden pointer-events-none z-0">
             {services.map((svc, idx) => (
               <BackgroundLayer
@@ -565,6 +654,7 @@ export const ServicesSection: React.FC<ServicesSectionProps> = ({
                 index={idx}
                 totalServices={totalServices}
                 scrollYProgress={scrollYProgress}
+                enterProgress={enterProgress}
               />
             ))}
           </div>
@@ -638,6 +728,8 @@ export const ServicesSection: React.FC<ServicesSectionProps> = ({
                 index={idx}
                 totalServices={totalServices}
                 scrollYProgress={scrollYProgress}
+                smoothEnter={smoothEnter}
+                prefersReducedMotion={prefersReducedMotion}
                 isMobile={isMobile}
                 windowWidth={windowWidth}
                 onSelectServiceForContact={onSelectServiceForContact}

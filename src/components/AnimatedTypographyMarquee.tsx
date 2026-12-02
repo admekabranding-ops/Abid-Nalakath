@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useRef } from 'react';
+import { motion, useScroll, useTransform } from 'framer-motion';
 import { usePortfolioContent } from '../context/ContentContext';
 import { EditableElement } from '../admin/EditableElement';
 import type { MarqueeItem } from '../types/content';
@@ -100,6 +101,16 @@ export const AnimatedTypographyMarquee: React.FC<AnimatedTypographyMarqueeProps>
 }) => {
   const { content } = usePortfolioContent();
   const marquee = content.marqueeSettings || defaultMarqueeSettings;
+  const sectionRef = useRef<HTMLElement>(null);
+
+  const { scrollYProgress } = useScroll({
+    target: sectionRef,
+    offset: ['start end', 'end start'],
+  });
+
+  // Subtle scroll-synchronized horizontal drift complementing continuous marquee
+  const row1ScrollX = useTransform(scrollYProgress, [0, 1], ['2%', '-4%']);
+  const row2ScrollX = useTransform(scrollYProgress, [0, 1], ['-4%', '2%']);
 
   if (marquee.enabled === false) return null;
 
@@ -112,23 +123,28 @@ export const AnimatedTypographyMarquee: React.FC<AnimatedTypographyMarqueeProps>
 
   return (
     <section
+      ref={sectionRef}
       id="marquee"
       aria-label="Creative specialties typography marquee"
       style={style}
-      className={`relative z-10 w-full overflow-hidden py-3 sm:py-5 md:py-6 select-none ${bgClass} ${className}`}
+      className={`relative z-10 w-full overflow-hidden py-8 sm:py-12 md:py-16 select-none ${bgClass} ${className}`}
     >
-      {/* Smooth glowing ambient top aura from the hero gradient */}
-      <div className="absolute -top-10 left-1/2 -translate-x-1/2 w-[700px] h-24 bg-gradient-to-b from-[#F4510B]/12 via-[#F4510B]/5 to-transparent blur-2xl pointer-events-none" />
+      {/* Smooth glowing ambient top aura */}
+      <div className="absolute -top-10 left-1/2 -translate-x-1/2 w-[700px] h-28 bg-gradient-to-b from-[#F4510B]/15 via-[#FF9D00]/5 to-transparent blur-2xl pointer-events-none" />
 
       {/* Edge fade overlays for smooth cinematic clipping */}
       <div className="absolute top-0 bottom-0 left-0 w-12 sm:w-24 md:w-36 bg-gradient-to-r from-[#0B0B0B] to-transparent z-10 pointer-events-none" />
       <div className="absolute top-0 bottom-0 right-0 w-12 sm:w-24 md:w-36 bg-gradient-to-l from-[#0B0B0B] to-transparent z-10 pointer-events-none" />
 
-      {/* Row 1: Right-to-Left Continuous Flow */}
-      <MarqueeRow items={row1} direction="left" speed={speedRow1} rowNumber={1} />
+      {/* Row 1: Right-to-Left Continuous Flow + Scroll Parallax */}
+      <motion.div style={{ x: row1ScrollX }} className="will-change-transform">
+        <MarqueeRow items={row1} direction="left" speed={speedRow1} rowNumber={1} />
+      </motion.div>
 
-      {/* Row 2: Left-to-Right Continuous Flow (Opposing direction, tight vertical spacing) */}
-      <MarqueeRow items={row2} direction="right" speed={speedRow2} rowNumber={2} />
+      {/* Row 2: Left-to-Right Continuous Flow + Opposing Scroll Parallax */}
+      <motion.div style={{ x: row2ScrollX }} className="will-change-transform">
+        <MarqueeRow items={row2} direction="right" speed={speedRow2} rowNumber={2} />
+      </motion.div>
     </section>
   );
 };

@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, useTransform, useMotionValue, useSpring } from 'framer-motion';
 import { ScrollVideoHeroCanvas } from './ScrollVideoHeroCanvas';
-import { AnimatedTypographyMarquee } from './AnimatedTypographyMarquee';
 import { ArrowUpRight, ArrowDown } from 'lucide-react';
 import { usePortfolioContent } from '../context/ContentContext';
 import { EditableElement } from '../admin/EditableElement';
@@ -59,25 +58,8 @@ export const HeroSection: React.FC = () => {
   const heroUiY = useTransform(heroScrollProgress, [0, 0.18, 0.38], [0, 0, -36]);
   const heroPointerEvents = useTransform(heroScrollProgress, (v) => (v > 0.25 ? 'none' : 'auto'));
 
-  // 2. Rising Animated Typography Marquee (Synchronized Transition Timeline)
-  // 0% - 28%: Below viewport (y: '100%'), invisible (opacity: 0)
-  // 28% - 52%: Starts rising into view from bottom as camera zooms out
-  // 52% - 80%: Moves upward, overlapping lower area, reaching full prominence
-  // 80% - 100%: Anchored in prominent position while camera holds Frame 105
-  const marqueeY = useTransform(
-    heroScrollProgress,
-    [0, 0.28, 0.52, 0.80, 1.0],
-    ['100%', '100%', '35%', '0%', '0%']
-  );
-  const marqueeOpacity = useTransform(
-    heroScrollProgress,
-    [0, 0.28, 0.42, 0.75, 1.0],
-    [0, 0, 0.85, 1.0, 1.0]
-  );
-  const marqueePointerEvents = useTransform(heroScrollProgress, (v) => (v >= 0.35 ? 'auto' : 'none'));
-
-  // 3. Continuation cue emerges during 78% - 100% to guide user into Services section
-  const transitionCueOpacity = useTransform(heroScrollProgress, [0.78, 0.88, 1.0], [0, 1.0, 1.0]);
+  // 2. Continuation cue emerges during 75% - 100% over final zoomed-out frame
+  const transitionCueOpacity = useTransform(heroScrollProgress, [0.75, 0.86, 1.0], [0, 1.0, 1.0]);
 
   // Depth displacement transforms (Desktop Mouse Parallax)
   const layer1BgX = useTransform(smoothX, [-1, 1], [-6, 6]);
@@ -563,43 +545,24 @@ export const HeroSection: React.FC = () => {
         </motion.div>
 
         {/* ============================================================== */}
-        {/* 4. RISING ANIMATED TYPOGRAPHY MARQUEE (SYNCHRONIZED TRANSITION) */}
-        {/* Progressively enters viewport from bottom as head lowers        */}
+        {/* 4. SUBTLE SERVICES TRANSITION CUE (FINAL VIDEO FRAME)          */}
         {/* ============================================================== */}
         <motion.div
-          style={{
-            y: marqueeY,
-            opacity: marqueeOpacity,
-            pointerEvents: marqueePointerEvents as any,
-          }}
-          className="absolute inset-x-0 bottom-0 z-20 flex flex-col justify-end w-full will-change-transform"
+          style={{ opacity: transitionCueOpacity }}
+          className="absolute inset-x-0 bottom-6 sm:bottom-8 z-20 flex items-center justify-center pointer-events-none"
         >
-          {/* Seamless Dark Gradient Vignette for smooth contrast over hero */}
-          <div className="absolute inset-x-0 -top-28 h-28 bg-gradient-to-t from-[#0B0B0B] via-[#0B0B0B]/70 to-transparent pointer-events-none" />
-
-          {/* Marquee Content Wrapper */}
-          <div className="relative w-full bg-[#0B0B0B]/85 backdrop-blur-md pt-2 pb-5 sm:pb-7 border-t border-white/[0.08] shadow-[0_-25px_60px_rgba(0,0,0,0.85)]">
-            <AnimatedTypographyMarquee transparentBg={true} />
-
-            {/* Subtle continue to services cue during 75%-100% */}
-            <motion.div
-              style={{ opacity: transitionCueOpacity }}
-              className="w-full flex items-center justify-center pt-2 sm:pt-3 pb-1 text-center pointer-events-auto"
-            >
-              <div
-                onClick={() => {
-                  const services = document.getElementById('services');
-                  if (services) services.scrollIntoView({ behavior: 'smooth' });
-                }}
-                className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-black/60 hover:bg-black/80 border border-white/10 hover:border-[#FF5A1F]/30 backdrop-blur-md transition-all cursor-pointer select-none group"
-              >
-                <span className="w-1.5 h-1.5 rounded-full bg-[#FF5A1F] animate-pulse" />
-                <span className="text-[10px] sm:text-[11px] font-mono font-bold tracking-widest text-white/70 group-hover:text-white uppercase transition-colors">
-                  EXPLORE SERVICES
-                </span>
-                <ArrowDown className="w-3 h-3 text-[#FF5A1F] group-hover:translate-y-0.5 transition-transform" />
-              </div>
-            </motion.div>
+          <div
+            onClick={() => {
+              const services = document.getElementById('services');
+              if (services) services.scrollIntoView({ behavior: 'smooth' });
+            }}
+            className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-black/65 hover:bg-black/85 border border-white/15 hover:border-[#FF5A1F]/40 backdrop-blur-md transition-all cursor-pointer select-none group pointer-events-auto shadow-lg"
+          >
+            <span className="w-1.5 h-1.5 rounded-full bg-[#FF5A1F] animate-pulse" />
+            <span className="text-[10px] sm:text-[11px] font-mono font-bold tracking-widest text-white/80 group-hover:text-white uppercase transition-colors">
+              EXPLORE SERVICES
+            </span>
+            <ArrowDown className="w-3 h-3 text-[#FF5A1F] group-hover:translate-y-0.5 transition-transform" />
           </div>
         </motion.div>
       </div>

@@ -7,6 +7,7 @@ import { Navbar } from './components/Navbar';
 import { HeroSection } from './components/HeroSection';
 import { AboutSection } from './components/AboutSection';
 import { ServicesSection } from './components/ServicesSection';
+import { AnimatedTypographyMarquee } from './components/AnimatedTypographyMarquee';
 import { PortfolioSection } from './components/PortfolioSection';
 import { ProcessSection } from './components/ProcessSection';
 import { ContactSection } from './components/ContactSection';
@@ -120,14 +121,17 @@ function PublicWebsite() {
 
       {/* Main Content Sections */}
       <main>
-        {/* 1. HOME HERO SECTION (Includes Synchronized Rising Typography Marquee Transition) */}
+        {/* 1. HOME HERO SECTION (Cinematic Scroll-Driven Video Zoom-Out) */}
         <HeroSection />
 
-        {/* 2. SERVICES SECTION */}
+        {/* 2. SERVICES SECTION (3D Stacked Cards Carousel with Falling Entrance) */}
         <ServicesSection 
           onOpenVideoModal={handleOpenVideoModal}
           onSelectServiceForContact={handleSelectServiceForContact}
         />
+
+        {/* 3. ANIMATED TYPOGRAPHY MARQUEE / CREATIVE SERVICES SHOWCASE */}
+        <AnimatedTypographyMarquee />
 
         {/* 4. PROJECTS SECTION */}
         <PortfolioSection onSelectProject={setSelectedProject} />
