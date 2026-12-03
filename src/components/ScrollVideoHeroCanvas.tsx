@@ -9,7 +9,7 @@ interface ScrollVideoHeroCanvasProps {
 
 const TOTAL_ANIM_FRAMES = 106; // Frames 0 to 105 inclusive from video.mp4
 const SCRUB_START_PROGRESS = 0.0; // 0%: Frame 0 close-up
-const SCRUB_END_PROGRESS = 0.82; // 82% - 100%: Frame 105 completed zoom-out held steadily
+const SCRUB_END_PROGRESS = 0.85; // 85% - 100%: Frame 105 completed zoom-out held steadily
 
 const getFramePath = (index: number, useMobile: boolean): string => {
   const clamped = Math.max(0, Math.min(105, index));

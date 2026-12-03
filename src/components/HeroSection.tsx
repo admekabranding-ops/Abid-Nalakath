@@ -50,16 +50,17 @@ export const HeroSection: React.FC = () => {
     };
   }, [heroScrollProgress]);
 
-  // 1. Hero UI elements smoothly fade and elevate as video frame scrubbing initiates
-  // 0% - 18%: fully visible
-  // 18% - 38%: smoothly fades out and translates up
-  // > 38%: completely hidden
-  const heroUiOpacity = useTransform(heroScrollProgress, [0, 0.18, 0.38], [1, 1, 0]);
-  const heroUiY = useTransform(heroScrollProgress, [0, 0.18, 0.38], [0, 0, -36]);
-  const heroPointerEvents = useTransform(heroScrollProgress, (v) => (v > 0.25 ? 'none' : 'auto'));
+  // 1. Hero UI elements stay fully visible during initial 28% scroll,
+  // then gradually fade out as camera zoom-out approaches its final state
+  // 0% - 28%: fully visible
+  // 28% - 68%: gradual smooth fade out and subtle upward drift
+  // > 68%: hidden so zoomed-out frame & incoming Services cards take focus
+  const heroUiOpacity = useTransform(heroScrollProgress, [0, 0.28, 0.68], [1, 1, 0]);
+  const heroUiY = useTransform(heroScrollProgress, [0, 0.28, 0.68], [0, 0, -28]);
+  const heroPointerEvents = useTransform(heroScrollProgress, (v) => (v > 0.50 ? 'none' : 'auto'));
 
-  // 2. Continuation cue emerges during 75% - 100% over final zoomed-out frame
-  const transitionCueOpacity = useTransform(heroScrollProgress, [0.75, 0.86, 1.0], [0, 1.0, 1.0]);
+  // 2. Continuation cue emerges during 65% - 100% over final zoomed-out frame
+  const transitionCueOpacity = useTransform(heroScrollProgress, [0.65, 0.82, 1.0], [0, 1.0, 1.0]);
 
   // Depth displacement transforms (Desktop Mouse Parallax)
   const layer1BgX = useTransform(smoothX, [-1, 1], [-6, 6]);
@@ -117,9 +118,9 @@ export const HeroSection: React.FC = () => {
       id="home"
       ref={heroRef}
       className="relative w-full bg-[#0B0B0B] text-white selection:bg-[#FF5A1F] selection:text-white overflow-visible touch-pan-y"
-      style={{ minHeight: '240vh' }}
+      style={{ minHeight: '165vh' }}
     >
-      {/* Pinned Sticky Viewport: remains locked at top while scrubbing through the 240vh scroll track */}
+      {/* Pinned Sticky Viewport: remains locked at top while scrubbing through the 165vh scroll track */}
       <div className="sticky top-0 h-[100dvh] w-full overflow-hidden relative z-10 touch-pan-y">
         
         {/* SHARED BACKGROUND GRADIENT ATMOSPHERE */}

@@ -100,7 +100,7 @@ const BackgroundLayer: React.FC<BackgroundLayerProps> = ({
     const dist = Math.abs(getCircularDiff(floatIndex, index, totalServices));
     if (dist >= 1.0) return 0;
     const baseOpacity = Math.max(0, 1 - dist);
-    const enterFade = Math.min(1, Math.max(0, (Number(ent) - 0.15) / 0.7));
+    const enterFade = Math.min(1, Math.max(0.25, Number(ent) * 1.1));
     return baseOpacity * enterFade;
   });
 
@@ -181,10 +181,10 @@ const Card3D: React.FC<Card3DProps> = ({
 
   // Staggered timing for falling entrance based on initial distance from center (Card 01)
   const initialDist = Math.abs(getCircularDiff(0, index, totalServices));
-  const staggerStart = 0.06 + initialDist * 0.07;
-  const staggerEnd = Math.min(0.98, 0.78 + initialDist * 0.07);
+  const staggerStart = initialDist * 0.11;
+  const staggerEnd = Math.min(0.98, 0.72 + initialDist * 0.11);
 
-  // Normalized falling progress t (staggered [0..1], preserving only true spring overshoot > 1.0)
+  // Normalized falling progress t (staggered [0..1], preserving only subtle spring settle > 1.0)
   const getFallT = (ent: number) => {
     if (prefersReducedMotion) return 1;
     if (ent >= 1) return ent;
@@ -196,7 +196,7 @@ const Card3D: React.FC<Card3DProps> = ({
     const diff = Math.abs(getCircularDiff(Number(fIdx), index, totalServices));
     const baseClose = Math.max(0, 1 - diff);
     const t = Math.min(1, getFallT(Number(ent)));
-    const glowRamp = t < 0.5 ? 0.25 : 0.25 + ((t - 0.5) / 0.5) * 0.75;
+    const glowRamp = 0.3 + t * 0.7;
     return baseClose * glowRamp;
   });
 
@@ -220,12 +220,11 @@ const Card3D: React.FC<Card3DProps> = ({
     return -sign * (baseSpacing + extra * (baseSpacing * 0.76));
   });
 
-  // 2. Vertical Y translation (Falling from above with spring overshoot bounce)
+  // 2. Vertical Y translation (Starts just above viewport top and glides smoothly down)
   const y = useTransform(smoothEnter, (ent) => {
     if (prefersReducedMotion) return 0;
     const t = getFallT(Number(ent));
-    const dropHeight = isMobile ? -380 : -520;
-    // As t crosses 1.0 (from spring overshoot), (1 - t) goes negative -> subtle downward bounce
+    const dropHeight = isMobile ? -120 : -150;
     return (1 - t) * dropHeight;
   });
 
@@ -253,21 +252,21 @@ const Card3D: React.FC<Card3DProps> = ({
     return sign * rot;
   });
 
-  // 5. Subtle 3D pitch & roll while falling from above, settling to 0deg
+  // 5. Subtle 3D pitch & roll while descending, settling smoothly to 0deg
   const rotateX = useTransform(smoothEnter, (ent) => {
     if (prefersReducedMotion) return 0;
-    const t = Math.min(1.06, getFallT(Number(ent)));
-    return (1 - t) * 20;
+    const t = Math.min(1.02, getFallT(Number(ent)));
+    return (1 - t) * 10;
   });
 
   const rotateZ = useTransform(smoothEnter, (ent) => {
     if (prefersReducedMotion) return 0;
-    const t = Math.min(1.06, getFallT(Number(ent)));
+    const t = Math.min(1.02, getFallT(Number(ent)));
     const tiltDir = index % 2 === 0 ? -1 : 1;
-    return (1 - t) * tiltDir * 6.5;
+    return (1 - t) * tiltDir * 3;
   });
 
-  // 6. Progressive Scale (Center: 1.0, Side 1: 0.87, Side 2: 0.75) + landing scale
+  // 6. Progressive Scale (Center: 1.0, Side 1: 0.87, Side 2: 0.75) + gentle landing scale
   const scale = useTransform([floatIndex, smoothEnter], ([fIdx, ent]) => {
     const diff = getCircularDiff(Number(fIdx), index, totalServices);
     const absDiff = Math.abs(diff);
@@ -276,12 +275,12 @@ const Card3D: React.FC<Card3DProps> = ({
       : Math.max(0.70, 1 - absDiff * 0.13);
 
     if (prefersReducedMotion) return carouselScale;
-    const t = Math.min(1.03, getFallT(Number(ent)));
-    const enterScale = 0.86 + t * 0.14;
+    const t = Math.min(1.02, getFallT(Number(ent)));
+    const enterScale = 0.94 + t * 0.06;
     return carouselScale * enterScale;
   });
 
-  // 7. Opacity: Center = 100%, Side cards = 55%–70%, Back wrap = 0%
+  // 7. Opacity: Immediately visible at 35% as transition begins, ramping smoothly to target
   const opacity = useTransform([floatIndex, smoothEnter], ([fIdx, ent]) => {
     const diff = getCircularDiff(Number(fIdx), index, totalServices);
     const absDiff = Math.abs(diff);
@@ -290,19 +289,19 @@ const Card3D: React.FC<Card3DProps> = ({
     if (isMobile) {
       if (absDiff > 1.7) carouselOpacity = 0;
       else if (absDiff <= 0.15) carouselOpacity = 1;
-      else if (absDiff <= 1.0) carouselOpacity = 1 - (absDiff - 0.15) * 0.38; // ~0.68 at diff=1
+      else if (absDiff <= 1.0) carouselOpacity = 1 - (absDiff - 0.15) * 0.38;
       else carouselOpacity = Math.max(0, 0.68 - (absDiff - 1.0) * 0.95);
     } else {
       if (absDiff > 2.65) carouselOpacity = 0;
       else if (absDiff <= 0.15) carouselOpacity = 1;
-      else if (absDiff <= 1.0) carouselOpacity = 1 - (absDiff - 0.15) * 0.36; // ~0.69 at diff=1
-      else if (absDiff <= 2.0) carouselOpacity = 0.69 - (absDiff - 1.0) * 0.13; // ~0.56 at diff=2
+      else if (absDiff <= 1.0) carouselOpacity = 1 - (absDiff - 0.15) * 0.36;
+      else if (absDiff <= 2.0) carouselOpacity = 0.69 - (absDiff - 1.0) * 0.13;
       else carouselOpacity = Math.max(0, 0.56 - (absDiff - 2.0) * 0.88);
     }
 
     if (prefersReducedMotion) return carouselOpacity;
     const t = Math.min(1, Math.max(0, getFallT(Number(ent))));
-    const fallOpacity = Math.min(1, t * 1.45);
+    const fallOpacity = 0.35 + t * 0.65;
     return carouselOpacity * fallOpacity;
   });
 
@@ -587,11 +586,11 @@ export const ServicesSection: React.FC<ServicesSectionProps> = ({
     offset: ['start end', 'start start'],
   });
 
-  // Gravity-inspired spring physics with controlled bounce on settle
+  // Slower, elegant gravity-inspired spring (~950-1150ms settle) with very subtle landing bounce
   const smoothEnter = useSpring(enterProgress, {
-    stiffness: 135,
-    damping: 14,
-    mass: 0.9,
+    stiffness: 65,
+    damping: 15,
+    mass: 1.15,
   });
 
   // 2. Carousel scroll progress (Scrubbing through all 6 services)
