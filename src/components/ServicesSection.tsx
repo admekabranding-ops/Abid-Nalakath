@@ -8,6 +8,11 @@ import type { ServiceItem } from '../types';
 interface ServicesSectionProps {
   onOpenVideoModal?: (title: string, videoUrl?: string) => void;
   onSelectServiceForContact?: (serviceName: string) => void;
+  isUnifiedStage?: boolean;
+  externalEnterProgress?: MotionValue<number>;
+  externalCarouselProgress?: MotionValue<number>;
+  externalPointerEvents?: MotionValue<'auto' | 'none'>;
+  onJumpToServiceOverride?: (idx: number, totalServices: number) => void;
 }
 
 // ---------------------------------------------------------------------------
@@ -100,7 +105,7 @@ const BackgroundLayer: React.FC<BackgroundLayerProps> = ({
     const dist = Math.abs(getCircularDiff(floatIndex, index, totalServices));
     if (dist >= 1.0) return 0;
     const baseOpacity = Math.max(0, 1 - dist);
-    const enterFade = Math.min(1, Math.max(0.25, Number(ent) * 1.1));
+    const enterFade = Math.min(1, Math.max(0, (Number(ent) - 0.25) / 0.60));
     return baseOpacity * enterFade;
   });
 
@@ -179,52 +184,69 @@ const Card3D: React.FC<Card3DProps> = ({
   const theme = getGlowTheme(index);
   const floatIndex = useTransform(scrollYProgress, (p) => p * Math.max(1, totalServices - 1));
 
-  // Staggered timing for falling entrance based on initial distance from center (Card 01)
+  // Individualized entrance characteristics for each card (0..5)
   const initialDist = Math.abs(getCircularDiff(0, index, totalServices));
-  const staggerStart = initialDist * 0.11;
-  const staggerEnd = Math.min(0.98, 0.72 + initialDist * 0.11);
+  const staggerStart = initialDist * 0.06;
+  const staggerEnd = Math.min(0.98, 0.80 + initialDist * 0.06);
 
-  // Normalized falling progress t (staggered [0..1], preserving only subtle spring settle > 1.0)
+  const rotDir = index % 2 === 0 ? 1 : -1;
+  const basePitch = 14 + (index % 3) * 4; // 14° - 22° forward pitch during descent
+  const baseRoll = rotDir * (6 + (index % 3) * 2.5); // ±6° - ±11° roll
+  const baseYawOffset = rotDir * (10 + (index % 2) * 6); // ±10° - ±16° yaw offset
+
+  // Normalized falling progress t (staggered [0..1], preserving subtle spring settle > 1.0)
   const getFallT = (ent: number) => {
     if (prefersReducedMotion) return 1;
     if (ent >= 1) return ent;
     return Math.max(0, Math.min(1, (ent - staggerStart) / Math.max(0.1, staggerEnd - staggerStart)));
   };
 
-  // Closeness to center (1.0 = dead center, 0.0 = >= 1 step away), modulated by landing
+  // Closeness to center (1.0 = dead center, 0.0 = >= 1 step away), glow ramps as card lands
   const closeness = useTransform([floatIndex, smoothEnter], ([fIdx, ent]) => {
     const diff = Math.abs(getCircularDiff(Number(fIdx), index, totalServices));
     const baseClose = Math.max(0, 1 - diff);
     const t = Math.min(1, getFallT(Number(ent)));
-    const glowRamp = 0.3 + t * 0.7;
+    const glowRamp = t < 0.6 ? 0.15 : 0.15 + ((t - 0.6) / 0.4) * 0.85;
     return baseClose * glowRamp;
   });
 
-  // 1. Horizontal X translation in circular 3D fan
-  const x = useTransform(floatIndex, (fIdx) => {
+  // 1. Horizontal X translation in circular 3D fan + controlled horizontal descent arc
+  const x = useTransform([floatIndex, smoothEnter], ([fIdx, ent]) => {
     const diff = getCircularDiff(Number(fIdx), index, totalServices);
+    let targetX = 0;
     if (isMobile) {
       const mobileSpacing = Math.min(148, Math.max(122, windowWidth * 0.36));
-      if (Math.abs(diff) <= 1) return -diff * mobileSpacing;
-      const sign = Math.sign(diff);
-      const extra = Math.abs(diff) - 1;
-      return -sign * (mobileSpacing + extra * (mobileSpacing * 0.72));
+      if (Math.abs(diff) <= 1) targetX = -diff * mobileSpacing;
+      else {
+        const sign = Math.sign(diff);
+        const extra = Math.abs(diff) - 1;
+        targetX = -sign * (mobileSpacing + extra * (mobileSpacing * 0.72));
+      }
+    } else {
+      const baseSpacing = Math.min(295, Math.max(235, windowWidth * 0.19));
+      if (Math.abs(diff) <= 1) targetX = -diff * baseSpacing;
+      else {
+        const sign = Math.sign(diff);
+        const extra = Math.abs(diff) - 1;
+        targetX = -sign * (baseSpacing + extra * (baseSpacing * 0.76));
+      }
     }
 
-    const baseSpacing = Math.min(295, Math.max(235, windowWidth * 0.19));
-    if (Math.abs(diff) <= 1) {
-      return -diff * baseSpacing;
-    }
-    const sign = Math.sign(diff);
-    const extra = Math.abs(diff) - 1;
-    return -sign * (baseSpacing + extra * (baseSpacing * 0.76));
+    if (prefersReducedMotion) return targetX;
+    const t = Math.min(1, getFallT(Number(ent)));
+    const xDrift = (1 - t) * rotDir * (isMobile ? 24 : 48);
+    return targetX + xDrift;
   });
 
-  // 2. Vertical Y translation (Starts just above viewport top and glides smoothly down)
+  // 2. Vertical Y translation (Starts outside top edge of viewport and descends smoothly)
   const y = useTransform(smoothEnter, (ent) => {
     if (prefersReducedMotion) return 0;
     const t = getFallT(Number(ent));
-    const dropHeight = isMobile ? -120 : -150;
+    const vh = typeof window !== 'undefined' ? window.innerHeight : 900;
+    const dropFactor = isMobile
+      ? 0.90 + (index % 3) * 0.08 + initialDist * 0.05
+      : 0.95 + (index % 3) * 0.10 + initialDist * 0.06;
+    const dropHeight = -vh * dropFactor;
     return (1 - t) * dropHeight;
   });
 
@@ -241,29 +263,39 @@ const Card3D: React.FC<Card3DProps> = ({
     return 45 - absDiff * 145;
   });
 
-  // 4. 3D rotation around Y axis (carousel angle)
-  const rotateY = useTransform(floatIndex, (fIdx) => {
+  // 4. 3D rotation around Y axis (carousel angle + descent yaw + subtle mid-air shake)
+  const rotateY = useTransform([floatIndex, smoothEnter], ([fIdx, ent]) => {
     const diff = getCircularDiff(Number(fIdx), index, totalServices);
     const absDiff = Math.abs(diff);
     const maxRot = isMobile ? 18 : 36;
-    if (absDiff < 0.05) return 0;
-    const sign = Math.sign(diff);
-    const rot = Math.min(maxRot, 14 + (absDiff - 0.05) * 14);
-    return sign * rot;
+    let targetRot = 0;
+    if (absDiff >= 0.05) {
+      const sign = Math.sign(diff);
+      const rot = Math.min(maxRot, 14 + (absDiff - 0.05) * 14);
+      targetRot = sign * rot;
+    }
+
+    if (prefersReducedMotion) return targetRot;
+    const t = Math.min(1, getFallT(Number(ent)));
+    const shakeEnv = t > 0.02 && t < 0.98 ? Math.sin(t * Math.PI) * (1 - t * 0.35) : 0;
+    const shakeY = shakeEnv * Math.cos(t * Math.PI * 3.0 + index * 0.9) * (isMobile ? 3.0 : 5.0);
+    return targetRot + (1 - t) * baseYawOffset * (isMobile ? 0.6 : 1) + shakeY;
   });
 
-  // 5. Subtle 3D pitch & roll while descending, settling smoothly to 0deg
+  // 5. Individual 3D pitch & roll + subtle rotational shaking during descent, settling to 0deg
   const rotateX = useTransform(smoothEnter, (ent) => {
     if (prefersReducedMotion) return 0;
-    const t = Math.min(1.02, getFallT(Number(ent)));
-    return (1 - t) * 10;
+    const t = Math.min(1.03, getFallT(Number(ent)));
+    return (1 - t) * basePitch * (isMobile ? 0.65 : 1);
   });
 
   const rotateZ = useTransform(smoothEnter, (ent) => {
     if (prefersReducedMotion) return 0;
-    const t = Math.min(1.02, getFallT(Number(ent)));
-    const tiltDir = index % 2 === 0 ? -1 : 1;
-    return (1 - t) * tiltDir * 3;
+    const t = getFallT(Number(ent));
+    const clampedT = Math.min(1.03, t);
+    const shakeEnv = t > 0.02 && t < 0.98 ? Math.sin(Math.min(1, t) * Math.PI) * (1 - Math.min(1, t) * 0.4) : 0;
+    const shakeZ = shakeEnv * Math.sin(Math.min(1, t) * Math.PI * 3.5 + index * 1.3) * (isMobile ? 2.2 : 3.5);
+    return (1 - clampedT) * baseRoll * (isMobile ? 0.65 : 1) + shakeZ;
   });
 
   // 6. Progressive Scale (Center: 1.0, Side 1: 0.87, Side 2: 0.75) + gentle landing scale
@@ -276,11 +308,11 @@ const Card3D: React.FC<Card3DProps> = ({
 
     if (prefersReducedMotion) return carouselScale;
     const t = Math.min(1.02, getFallT(Number(ent)));
-    const enterScale = 0.94 + t * 0.06;
+    const enterScale = 0.88 + t * 0.12;
     return carouselScale * enterScale;
   });
 
-  // 7. Opacity: Immediately visible at 35% as transition begins, ramping smoothly to target
+  // 7. Opacity: fades in smoothly as cards enter from top edge of viewport
   const opacity = useTransform([floatIndex, smoothEnter], ([fIdx, ent]) => {
     const diff = getCircularDiff(Number(fIdx), index, totalServices);
     const absDiff = Math.abs(diff);
@@ -301,7 +333,7 @@ const Card3D: React.FC<Card3DProps> = ({
 
     if (prefersReducedMotion) return carouselOpacity;
     const t = Math.min(1, Math.max(0, getFallT(Number(ent))));
-    const fallOpacity = 0.35 + t * 0.65;
+    const fallOpacity = Math.min(1, t * 2.2);
     return carouselOpacity * fallOpacity;
   });
 
@@ -537,7 +569,12 @@ const Card3D: React.FC<Card3DProps> = ({
 // 3. Main ServicesSection Component
 // ---------------------------------------------------------------------------
 export const ServicesSection: React.FC<ServicesSectionProps> = ({ 
-  onSelectServiceForContact 
+  onSelectServiceForContact,
+  isUnifiedStage = false,
+  externalEnterProgress,
+  externalCarouselProgress,
+  externalPointerEvents,
+  onJumpToServiceOverride,
 }) => {
   const { content } = usePortfolioContent();
   const rawServices = content.servicesData || [];
@@ -581,23 +618,28 @@ export const ServicesSection: React.FC<ServicesSectionProps> = ({
   }, [activeIndex, services, totalServices]);
 
   // 1. Entrance scroll progress (Homepage -> Services falling cards)
-  const { scrollYProgress: enterProgress } = useScroll({
+  const { scrollYProgress: internalEnterProgress } = useScroll({
     target: sectionRef,
     offset: ['start end', 'start start'],
   });
+  const enterProgress = externalEnterProgress || internalEnterProgress;
 
-  // Slower, elegant gravity-inspired spring (~950-1150ms settle) with very subtle landing bounce
+  // Smooth spring-like interpolation with controlled damping and subtle landing bounce
   const smoothEnter = useSpring(enterProgress, {
-    stiffness: 65,
-    damping: 15,
-    mass: 1.15,
+    stiffness: 78,
+    damping: 14,
+    mass: 1.0,
   });
 
   // 2. Carousel scroll progress (Scrubbing through all 6 services)
-  const { scrollYProgress } = useScroll({
+  const { scrollYProgress: internalScrollYProgress } = useScroll({
     target: sectionRef,
     offset: ['start start', 'end end'],
   });
+  const scrollYProgress = externalCarouselProgress || internalScrollYProgress;
+
+  // Services header/footer UI fades in cleanly as cards land
+  const servicesUiOpacity = useTransform(enterProgress, [0.65, 0.95], isUnifiedStage ? [0, 1] : [1, 1], { clamp: true });
 
   // Calculate active index continuously from scroll position
   useEffect(() => {
@@ -616,7 +658,9 @@ export const ServicesSection: React.FC<ServicesSectionProps> = ({
   const handleJumpToService = (idx: number) => {
     manualOverrideRef.current = true;
     setActiveIndex(idx);
-    if (sectionRef.current) {
+    if (onJumpToServiceOverride) {
+      onJumpToServiceOverride(idx, totalServices);
+    } else if (sectionRef.current) {
       const rect = sectionRef.current.getBoundingClientRect();
       const scrollTop = window.scrollY + rect.top;
       const scrollHeight = sectionRef.current.offsetHeight - window.innerHeight;
@@ -631,18 +675,11 @@ export const ServicesSection: React.FC<ServicesSectionProps> = ({
   const progressPercent = Math.round(((activeIndex + 1) / totalServices) * 100);
   const activeTheme = getGlowTheme(activeIndex);
 
-  return (
-    <section
-      ref={sectionRef}
-      id="services"
-      className="relative w-full bg-[#070707] text-white selection:bg-[#F4510B] selection:text-white overflow-visible touch-pan-y scroll-mt-20"
+  const stageContent = (
+    <motion.div
+      style={externalPointerEvents ? { pointerEvents: externalPointerEvents as any } : undefined}
+      className={`${isUnifiedStage ? 'relative h-full w-full' : 'sticky top-0 h-[100dvh] w-full'} flex flex-col justify-between overflow-hidden px-4 sm:px-6 lg:px-8 xl:px-12 pt-20 sm:pt-22 pb-5 sm:pb-6 z-20 touch-pan-y`}
     >
-      {/* ========================================================= */}
-      {/* TALL SCROLL TRACK: Each service has its dedicated window  */}
-      {/* ========================================================= */}
-      <div className="relative min-h-[480vh] sm:min-h-[520vh] lg:min-h-[560vh]">
-        {/* Sticky Viewport Stage: Pinned in viewport during scroll */}
-        <div className="sticky top-0 h-[100dvh] w-full flex flex-col justify-between overflow-hidden px-4 sm:px-6 lg:px-8 xl:px-12 pt-20 sm:pt-22 pb-5 sm:pb-6 relative z-20 touch-pan-y">
           
           {/* FULLSCREEN IMMERSIVE BLURRED BACKGROUND MEDIA STACK */}
           <div className="absolute inset-0 w-full h-full overflow-hidden pointer-events-none z-0">
@@ -659,7 +696,10 @@ export const ServicesSection: React.FC<ServicesSectionProps> = ({
           </div>
           
           {/* TOP BAR: Section Title & Fast Jump Navigation */}
-          <header className="relative z-30 flex items-center justify-between gap-3 border-b border-white/10 pb-4 max-w-7xl mx-auto w-full">
+          <motion.header
+            style={{ opacity: servicesUiOpacity }}
+            className="relative z-30 flex items-center justify-between gap-3 border-b border-white/10 pb-4 max-w-7xl mx-auto w-full"
+          >
             <div className="flex items-center gap-2.5">
               <span 
                 className="w-2 h-2 rounded-full animate-pulse transition-colors duration-300" 
@@ -709,7 +749,7 @@ export const ServicesSection: React.FC<ServicesSectionProps> = ({
                 );
               })}
             </div>
-          </header>
+          </motion.header>
 
           {/* MAIN 3D PERSPECTIVE STACKED CAROUSEL STAGE */}
           <div 
@@ -738,7 +778,10 @@ export const ServicesSection: React.FC<ServicesSectionProps> = ({
           </div>
 
           {/* BOTTOM BAR: Designer Pill & Scroll Progress Indicator */}
-          <footer className="relative z-30 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs font-mono text-white/50 pt-3 border-t border-white/10 max-w-7xl mx-auto w-full">
+          <motion.footer
+            style={{ opacity: servicesUiOpacity }}
+            className="relative z-30 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs font-mono text-white/50 pt-3 border-t border-white/10 max-w-7xl mx-auto w-full"
+          >
             {/* Identity pill */}
             <div className="flex items-center gap-2.5">
               <div className="w-6 h-6 rounded-full overflow-hidden border border-white/20 bg-white/5 shrink-0">
@@ -780,8 +823,22 @@ export const ServicesSection: React.FC<ServicesSectionProps> = ({
                 0{activeIndex + 1} / 0{totalServices}
               </span>
             </div>
-          </footer>
-        </div>
+          </motion.footer>
+    </motion.div>
+  );
+
+  if (isUnifiedStage) {
+    return stageContent;
+  }
+
+  return (
+    <section
+      ref={sectionRef}
+      id="services"
+      className="relative w-full bg-[#070707] text-white selection:bg-[#F4510B] selection:text-white overflow-visible touch-pan-y scroll-mt-20"
+    >
+      <div className="relative min-h-[480vh] sm:min-h-[520vh] lg:min-h-[560vh]">
+        {stageContent}
       </div>
     </section>
   );

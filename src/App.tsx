@@ -4,9 +4,8 @@ import { AuthProvider } from './context/AuthContext';
 import { ContentProvider } from './context/ContentContext';
 import { AdminRouter } from './admin/AdminRouter';
 import { Navbar } from './components/Navbar';
-import { HeroSection } from './components/HeroSection';
+import { HeroServicesStage } from './components/HeroServicesStage';
 import { AboutSection } from './components/AboutSection';
-import { ServicesSection } from './components/ServicesSection';
 import { AnimatedTypographyMarquee } from './components/AnimatedTypographyMarquee';
 import { PortfolioSection } from './components/PortfolioSection';
 import { ProcessSection } from './components/ProcessSection';
@@ -121,11 +120,8 @@ function PublicWebsite() {
 
       {/* Main Content Sections */}
       <main>
-        {/* 1. HOME HERO SECTION (Cinematic Scroll-Driven Video Zoom-Out) */}
-        <HeroSection />
-
-        {/* 2. SERVICES SECTION (3D Stacked Cards Carousel with Falling Entrance) */}
-        <ServicesSection 
+        {/* 1 & 2. UNIFIED HERO ZOOM-OUT TO FALLING 3D SERVICES STAGE */}
+        <HeroServicesStage
           onOpenVideoModal={handleOpenVideoModal}
           onSelectServiceForContact={handleSelectServiceForContact}
         />

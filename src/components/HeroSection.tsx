@@ -1,11 +1,21 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { motion, useTransform, useMotionValue, useSpring } from 'framer-motion';
+import { motion, useTransform, useMotionValue, useSpring, MotionValue } from 'framer-motion';
 import { ScrollVideoHeroCanvas } from './ScrollVideoHeroCanvas';
 import { ArrowUpRight, ArrowDown } from 'lucide-react';
 import { usePortfolioContent } from '../context/ContentContext';
 import { EditableElement } from '../admin/EditableElement';
 
-export const HeroSection: React.FC = () => {
+interface HeroSectionProps {
+  isUnifiedStage?: boolean;
+  externalScrollProgress?: MotionValue<number>;
+  externalPointerEvents?: MotionValue<'auto' | 'none'>;
+}
+
+export const HeroSection: React.FC<HeroSectionProps> = ({
+  isUnifiedStage = false,
+  externalScrollProgress,
+  externalPointerEvents,
+}) => {
   const { content, editorViewport } = usePortfolioContent();
   const personalInfo = content.personalInfo;
   const heroServiceHighlights = content.heroServiceHighlights;
@@ -24,21 +34,22 @@ export const HeroSection: React.FC = () => {
   const smoothY = useSpring(mouseY, springConfig);
 
   // Dedicated motion value for hero scroll progress (0 to 1)
-  // Decoupled from buggy Chromium ViewTimeline WAAPI to ensure flawless cross-browser execution
-  const heroScrollProgress = useMotionValue(0);
+  const internalScrollProgress = useMotionValue(0);
+  const heroScrollProgress = externalScrollProgress || internalScrollProgress;
 
   useEffect(() => {
+    if (externalScrollProgress) return;
     const updateProgress = () => {
       if (!heroRef.current) return;
       const totalHeight = heroRef.current.offsetHeight;
       const maxScroll = totalHeight - window.innerHeight;
       if (maxScroll <= 0) {
-        heroScrollProgress.set(0);
+        internalScrollProgress.set(0);
         return;
       }
       const currentScroll = Math.max(0, window.scrollY || window.pageYOffset || 0);
       const progress = Math.max(0, Math.min(1, currentScroll / maxScroll));
-      heroScrollProgress.set(progress);
+      internalScrollProgress.set(progress);
     };
 
     updateProgress();
@@ -48,19 +59,21 @@ export const HeroSection: React.FC = () => {
       window.removeEventListener('scroll', updateProgress);
       window.removeEventListener('resize', updateProgress);
     };
-  }, [heroScrollProgress]);
+  }, [externalScrollProgress, internalScrollProgress]);
 
-  // 1. Hero UI elements stay fully visible during initial 28% scroll,
-  // then gradually fade out as camera zoom-out approaches its final state
-  // 0% - 28%: fully visible
-  // 28% - 68%: gradual smooth fade out and subtle upward drift
-  // > 68%: hidden so zoomed-out frame & incoming Services cards take focus
-  const heroUiOpacity = useTransform(heroScrollProgress, [0, 0.28, 0.68], [1, 1, 0]);
-  const heroUiY = useTransform(heroScrollProgress, [0, 0.28, 0.68], [0, 0, -28]);
-  const heroPointerEvents = useTransform(heroScrollProgress, (v) => (v > 0.50 ? 'none' : 'auto'));
+  // 1. Hero UI elements stay fully visible during initial 28% of hero scroll,
+  // then gradually fade out as service cards descend from above
+  const heroUiOpacity = useTransform(heroScrollProgress, [0, 0.28, 0.72], [1, 1, 0]);
+  const heroUiY = useTransform(heroScrollProgress, [0, 0.28, 0.72], [0, 0, -32]);
+  const internalPointerEvents = useTransform(heroScrollProgress, (v) => (v > 0.55 ? 'none' : 'auto'));
+  const heroPointerEvents = externalPointerEvents || internalPointerEvents;
 
-  // 2. Continuation cue emerges during 65% - 100% over final zoomed-out frame
-  const transitionCueOpacity = useTransform(heroScrollProgress, [0.65, 0.82, 1.0], [0, 1.0, 1.0]);
+  // 2. Continuation cue emerges only when standalone (not needed when cards are descending)
+  const transitionCueOpacity = useTransform(
+    heroScrollProgress,
+    [0.65, 0.82, 1.0],
+    isUnifiedStage ? [0, 0, 0] : [0, 1.0, 1.0]
+  );
 
   // Depth displacement transforms (Desktop Mouse Parallax)
   const layer1BgX = useTransform(smoothX, [-1, 1], [-6, 6]);
@@ -113,15 +126,8 @@ export const HeroSection: React.FC = () => {
     };
   }, [mouseX, mouseY]);
 
-  return (
-    <section
-      id="home"
-      ref={heroRef}
-      className="relative w-full bg-[#0B0B0B] text-white selection:bg-[#FF5A1F] selection:text-white overflow-visible touch-pan-y"
-      style={{ minHeight: '165vh' }}
-    >
-      {/* Pinned Sticky Viewport: remains locked at top while scrubbing through the 165vh scroll track */}
-      <div className="sticky top-0 h-[100dvh] w-full overflow-hidden relative z-10 touch-pan-y">
+  const heroInner = (
+    <div className={`${isUnifiedStage ? 'relative h-full w-full' : 'sticky top-0 h-[100dvh] w-full'} overflow-hidden z-10 touch-pan-y`}>
         
         {/* SHARED BACKGROUND GRADIENT ATMOSPHERE */}
         <motion.div
@@ -567,6 +573,24 @@ export const HeroSection: React.FC = () => {
           </div>
         </motion.div>
       </div>
+  );
+
+  if (isUnifiedStage) {
+    return (
+      <div className="relative w-full h-full bg-[#0B0B0B] text-white selection:bg-[#FF5A1F] selection:text-white overflow-hidden">
+        {heroInner}
+      </div>
+    );
+  }
+
+  return (
+    <section
+      id="home"
+      ref={heroRef}
+      className="relative w-full bg-[#0B0B0B] text-white selection:bg-[#FF5A1F] selection:text-white overflow-visible touch-pan-y"
+      style={{ minHeight: '165vh' }}
+    >
+      {heroInner}
     </section>
   );
 };
