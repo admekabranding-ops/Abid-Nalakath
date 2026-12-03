@@ -7,6 +7,8 @@ import { Sparkles, ArrowUpRight, Play, Eye } from 'lucide-react';
 
 interface PortfolioSectionProps {
   onSelectProject?: (project: ProjectItem) => void;
+  selectedCategory?: PortfolioCategory;
+  onSelectCategory?: (category: PortfolioCategory) => void;
 }
 
 const categories: PortfolioCategory[] = [
@@ -19,10 +21,16 @@ const categories: PortfolioCategory[] = [
   'Digital Marketing',
 ];
 
-export const PortfolioSection: React.FC<PortfolioSectionProps> = ({ onSelectProject }) => {
+export const PortfolioSection: React.FC<PortfolioSectionProps> = ({
+  onSelectProject,
+  selectedCategory: externalCategory,
+  onSelectCategory,
+}) => {
   const { content } = usePortfolioContent();
   const portfolioProjects = content.portfolioProjects;
-  const [selectedCategory, setSelectedCategory] = useState<PortfolioCategory>('All');
+  const [internalCategory, setInternalCategory] = useState<PortfolioCategory>('All');
+  const selectedCategory = externalCategory ?? internalCategory;
+  const setSelectedCategory = onSelectCategory ?? setInternalCategory;
 
   const filteredProjects = selectedCategory === 'All'
     ? portfolioProjects

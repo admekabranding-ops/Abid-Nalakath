@@ -27,7 +27,11 @@ export interface ServiceItem {
   number: string;
   title: string;
   shortTitle: string;
+  subtitle?: string;
   category: ServiceCategory;
+  projectCategory?: PortfolioCategory;
+  exploreLink?: string;
+  accentColor?: string;
   description: string;
   deliverables: string[];
   visualDirection: string;

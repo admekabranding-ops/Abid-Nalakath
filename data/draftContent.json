@@ -12,7 +12,7 @@
       "aboutHeadline": "Designing Ideas.\nBuilding Experiences.\nCreating Impact.",
       "aboutBio": "I'm Abid Nalakath, a creative designer passionate about transforming ideas into powerful visual experiences. I work across graphic design, branding, AI video production, application development, and websites to create meaningful digital experiences.",
       "aboutSupporting": "Combining creativity, visual storytelling, and technology to turn concepts into compelling results.",
-      "location": "Available Worldwide · Remote & On-Site",
+      "location": "Available Worldwide Â· Remote & On-Site",
       "email": "admekabranding@gmail.com",
       "whatsapp": "+91 62382 24949",
       "instagram": "https://www.instagram.com/abid_nalakath/",
@@ -134,7 +134,11 @@
           "badge": "Visual Arts"
         },
         "cardImage": "https://images.unsplash.com/photo-1626785774573-4b799315345d?auto=format&fit=crop&w=2000&q=85",
-        "visible": true
+        "visible": true,
+        "subtitle": "Visuals That Make an Impact",
+        "projectCategory": "Graphic Design",
+        "exploreLink": "#projects",
+        "accentColor": "#F4510B"
       },
       {
         "id": "brand-identity",
@@ -167,7 +171,11 @@
           "badge": "Identity System"
         },
         "cardImage": "https://images.unsplash.com/photo-1634942537034-2531766767d1?auto=format&fit=crop&w=2000&q=85",
-        "visible": true
+        "visible": true,
+        "subtitle": "Building Memorable Brands",
+        "projectCategory": "Branding",
+        "exploreLink": "#projects",
+        "accentColor": "#FF9D00"
       },
       {
         "id": "ai-video-production",
@@ -201,7 +209,11 @@
           "badge": "Next-Gen Motion"
         },
         "cardImage": "https://images.unsplash.com/photo-1579632652768-6cb9dcf85912?auto=format&fit=crop&w=2000&q=85",
-        "visible": true
+        "visible": true,
+        "subtitle": "Cinematic Stories, Powered by AI",
+        "projectCategory": "AI Videos",
+        "exploreLink": "#projects",
+        "accentColor": "#F4510B"
       },
       {
         "id": "web-experiences",
@@ -234,7 +246,11 @@
           "badge": "Web Architecture"
         },
         "cardImage": "https://images.unsplash.com/photo-1507238691740-187a5b1d37b8?auto=format&fit=crop&w=2000&q=85",
-        "visible": true
+        "visible": true,
+        "subtitle": "Digital Experiences That Engage",
+        "projectCategory": "Websites",
+        "exploreLink": "#projects",
+        "accentColor": "#FF9D00"
       },
       {
         "id": "application-design",
@@ -267,7 +283,11 @@
           "badge": "Product Design"
         },
         "cardImage": "https://images.unsplash.com/photo-1551650975-87deedd944c3?auto=format&fit=crop&w=2000&q=85",
-        "visible": true
+        "visible": true,
+        "subtitle": "Intelligent Digital Interfaces",
+        "projectCategory": "Applications",
+        "exploreLink": "#projects",
+        "accentColor": "#C63D08"
       },
       {
         "id": "performance-marketing",
@@ -300,13 +320,17 @@
           "badge": "Growth Creatives"
         },
         "cardImage": "https://images.unsplash.com/photo-1551288049-bebda4e38f71?auto=format&fit=crop&w=2000&q=85",
-        "visible": true
+        "visible": true,
+        "subtitle": "Strategy That Drives Growth",
+        "projectCategory": "Digital Marketing",
+        "exploreLink": "#projects",
+        "accentColor": "#F4510B"
       }
     ],
     "portfolioProjects": [
       {
         "id": "lumina-brand",
-        "title": "Lumina Archetype — Luxury Fragrance Identity",
+        "title": "Lumina Archetype â€” Luxury Fragrance Identity",
         "category": "Branding",
         "categoryLabel": "Brand Identity",
         "year": "2025",
@@ -314,7 +338,7 @@
         "shortDescription": "Monochrome minimalist brand system and glass bottle packaging design for an artisanal niche perfumery.",
         "fullDescription": "Lumina Archetype required a brand identity that bridged Scandinavian minimalism with Mediterranean warmth. We crafted a custom serif monogram, tactile packaging textures, and an editorial art direction guide that redefined modern fragrance presentation.",
         "creativeApproach": "We focused on sensory reduction: stripping away decorative noise to elevate pure tactile contrast between frosted matte glass, metallic embossings, and deep charcoal paper stocks.",
-        "challenge": "Standing out in a saturated luxury beauty marketplace without relying on ubiquitous gold-foil clichés.",
+        "challenge": "Standing out in a saturated luxury beauty marketplace without relying on ubiquitous gold-foil clichÃ©s.",
         "solution": "A radical black-and-amber identity system inspired by raw basalt and sunlit resin, paired with precision typography.",
         "deliverables": [
           "Custom Monogram",
@@ -341,7 +365,7 @@
       },
       {
         "id": "chronos-ai-film",
-        "title": "Chronos Paradox — Cinematic AI Brand Film",
+        "title": "Chronos Paradox â€” Cinematic AI Brand Film",
         "category": "AI Videos",
         "categoryLabel": "AI Video Creation",
         "year": "2025",
@@ -376,7 +400,7 @@
       },
       {
         "id": "strata-analytics",
-        "title": "Strata Cloud — Financial Intelligence Dashboard",
+        "title": "Strata Cloud â€” Financial Intelligence Dashboard",
         "category": "Applications",
         "categoryLabel": "Application Development",
         "year": "2025",
@@ -410,7 +434,7 @@
       },
       {
         "id": "solaris-posters",
-        "title": "Solaris Fest — Typographic Poster & Campaign Suite",
+        "title": "Solaris Fest â€” Typographic Poster & Campaign Suite",
         "category": "Graphic Design",
         "categoryLabel": "Graphic Designing",
         "year": "2024",
@@ -444,7 +468,7 @@
       },
       {
         "id": "aurora-digital",
-        "title": "Aurora Studio — Award-Winning Agency Experience",
+        "title": "Aurora Studio â€” Award-Winning Agency Experience",
         "category": "Websites",
         "categoryLabel": "Website Design & Development",
         "year": "2025",
@@ -478,7 +502,7 @@
       },
       {
         "id": "cyber-reel-ai",
-        "title": "Neon Odyssey — Cybernetic Product Commercial",
+        "title": "Neon Odyssey â€” Cybernetic Product Commercial",
         "category": "AI Videos",
         "categoryLabel": "AI Video Creation",
         "year": "2025",
@@ -513,7 +537,7 @@
       },
       {
         "id": "kanso-app",
-        "title": "Kanso Minimalist — Daily Rituals & Task Tracker",
+        "title": "Kanso Minimalist â€” Daily Rituals & Task Tracker",
         "category": "Applications",
         "categoryLabel": "Application Development",
         "year": "2024",
@@ -546,7 +570,7 @@
       },
       {
         "id": "kula-coffee",
-        "title": "Kula Roasters — Single Origin Brand & E-Commerce",
+        "title": "Kula Roasters â€” Single Origin Brand & E-Commerce",
         "category": "Branding",
         "categoryLabel": "Branding & Identity",
         "year": "2024",
@@ -665,7 +689,7 @@
       "enableHairAnimation": true
     },
     "seoSettings": {
-      "metaTitle": "Abid Nalakath — Creative Designer & Art Director",
+      "metaTitle": "Abid Nalakath â€” Creative Designer & Art Director",
       "metaDescription": "Personal portfolio of Abid Nalakath, creative designer specializing in brand identity, AI cinematic videos, high-performance web applications, and digital marketing.",
       "keywords": "Creative Designer, Art Director, Brand Identity, AI Video, Web Development, Abid Nalakath",
       "ogImage": "/hero.png"

@@ -14,7 +14,7 @@ import { Footer } from './components/Footer';
 import { ProjectModal } from './components/ProjectModal';
 import { VideoModal } from './components/VideoModal';
 import { CustomCursor } from './components/CustomCursor';
-import type { ProjectItem } from './types';
+import type { ProjectItem, PortfolioCategory, ServiceItem } from './types';
 
 function PublicWebsite() {
   const [activeSection, setActiveSection] = useState('home');
@@ -22,6 +22,7 @@ function PublicWebsite() {
   const [isVideoModalOpen, setIsVideoModalOpen] = useState(false);
   const [videoModalTitle, setVideoModalTitle] = useState('AI Motion Cinema');
   const [contactInitialService, setContactInitialService] = useState('Graphic Designing');
+  const [selectedPortfolioCategory, setSelectedPortfolioCategory] = useState<PortfolioCategory>('All');
 
   // Initialize Lenis Ultra-Smooth Scrolling
   useEffect(() => {
@@ -110,6 +111,24 @@ function PublicWebsite() {
     }
   };
 
+  const handleExploreService = (service: ServiceItem) => {
+    const fallbackMap: Record<string, PortfolioCategory> = {
+      'graphic-design': 'Graphic Design',
+      'brand-identity': 'Branding',
+      'ai-video-production': 'AI Videos',
+      'web-experiences': 'Websites',
+      'application-design': 'Applications',
+      'performance-marketing': 'Digital Marketing',
+    };
+    const targetCategory: PortfolioCategory = service.projectCategory || fallbackMap[service.id] || 'All';
+    setSelectedPortfolioCategory(targetCategory);
+    const targetSelector = service.exploreLink || '#projects';
+    const targetEl = document.querySelector(targetSelector) || document.getElementById('projects');
+    if (targetEl) {
+      targetEl.scrollIntoView({ behavior: 'smooth' });
+    }
+  };
+
   return (
     <div className="min-h-screen bg-[#0B0B0B] text-white relative selection:bg-[#FF5A1F] selection:text-white">
       {/* Interactive Custom Cursor */}
@@ -124,13 +143,18 @@ function PublicWebsite() {
         <HeroServicesStage
           onOpenVideoModal={handleOpenVideoModal}
           onSelectServiceForContact={handleSelectServiceForContact}
+          onExploreService={handleExploreService}
         />
 
         {/* 3. ANIMATED TYPOGRAPHY MARQUEE / CREATIVE SERVICES SHOWCASE */}
         <AnimatedTypographyMarquee />
 
         {/* 4. PROJECTS SECTION */}
-        <PortfolioSection onSelectProject={setSelectedProject} />
+        <PortfolioSection
+          onSelectProject={setSelectedProject}
+          selectedCategory={selectedPortfolioCategory}
+          onSelectCategory={setSelectedPortfolioCategory}
+        />
 
         {/* 5. PROCESS SECTION */}
         <ProcessSection />

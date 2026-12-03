@@ -3,9 +3,12 @@ import { useMotionValue, useTransform } from 'framer-motion';
 import { HeroSection } from './HeroSection';
 import { ServicesSection } from './ServicesSection';
 
+import type { ServiceItem } from '../types';
+
 interface HeroServicesStageProps {
   onOpenVideoModal?: (title: string, videoUrl?: string) => void;
   onSelectServiceForContact?: (serviceName: string) => void;
+  onExploreService?: (service: ServiceItem) => void;
 }
 
 /**
@@ -16,6 +19,7 @@ interface HeroServicesStageProps {
 export const HeroServicesStage: React.FC<HeroServicesStageProps> = ({
   onOpenVideoModal,
   onSelectServiceForContact,
+  onExploreService,
 }) => {
   const stageRef = useRef<HTMLDivElement>(null);
   const stageProgress = useMotionValue(0);
@@ -116,6 +120,7 @@ export const HeroServicesStage: React.FC<HeroServicesStageProps> = ({
             onJumpToServiceOverride={handleJumpToService}
             onOpenVideoModal={onOpenVideoModal}
             onSelectServiceForContact={onSelectServiceForContact}
+            onExploreService={onExploreService}
           />
         </div>
       </div>

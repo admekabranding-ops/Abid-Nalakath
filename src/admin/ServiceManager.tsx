@@ -1,6 +1,6 @@
 import React, { useState, useRef } from 'react';
 import { usePortfolioContent } from '../context/ContentContext';
-import type { ServiceItem } from '../types';
+import type { ServiceItem, PortfolioCategory } from '../types';
 import { 
   Plus, 
   Trash2, 
@@ -54,7 +54,11 @@ export const ServiceManager: React.FC = () => {
       number: `#${nextNum}`,
       title: 'New Creative Service',
       shortTitle: 'Service',
+      subtitle: 'Creative Portfolio Showcase',
       category: 'Graphic Design',
+      projectCategory: 'Graphic Design',
+      exploreLink: '#projects',
+      accentColor: '#F4510B',
       description: 'Creating impactful visual compositions, creative campaigns and professional graphic artwork.',
       deliverables: [
         'Strategic consultation & discovery roadmap',
@@ -455,18 +459,88 @@ export const ServiceManager: React.FC = () => {
                 </div>
               </div>
 
-              {/* Category */}
-              <div>
-                <label className="block text-white/60 mb-1.5 font-semibold font-mono uppercase tracking-wider">
-                  Category Label
-                </label>
-                <input
-                  type="text"
-                  value={editingService.category}
-                  onChange={(e) => setEditingService({ ...editingService, category: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl bg-black/40 border border-white/10 focus:border-[#FF5A1F] text-white text-xs focus:outline-none"
-                  placeholder="e.g. Graphic Design"
-                />
+              {/* Subtitle & Category */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-white/60 mb-1.5 font-semibold font-mono uppercase tracking-wider">
+                    Card Subtitle
+                  </label>
+                  <input
+                    type="text"
+                    value={editingService.subtitle || ''}
+                    onChange={(e) => setEditingService({ ...editingService, subtitle: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl bg-black/40 border border-white/10 focus:border-[#FF5A1F] text-white text-xs focus:outline-none"
+                    placeholder="e.g. Visuals That Make an Impact"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-white/60 mb-1.5 font-semibold font-mono uppercase tracking-wider">
+                    Category Label
+                  </label>
+                  <input
+                    type="text"
+                    value={editingService.category}
+                    onChange={(e) => setEditingService({ ...editingService, category: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl bg-black/40 border border-white/10 focus:border-[#FF5A1F] text-white text-xs focus:outline-none"
+                    placeholder="e.g. Graphic Design"
+                  />
+                </div>
+              </div>
+
+              {/* Project Category, Explore Link & Accent Color */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-white/60 mb-1.5 font-semibold font-mono uppercase tracking-wider">
+                    Project Filter Category
+                  </label>
+                  <select
+                    value={editingService.projectCategory || 'All'}
+                    onChange={(e) => setEditingService({ ...editingService, projectCategory: e.target.value as PortfolioCategory })}
+                    className="w-full px-3 py-2 rounded-xl bg-black/40 border border-white/10 focus:border-[#FF5A1F] text-white text-xs focus:outline-none"
+                  >
+                    <option value="All">All</option>
+                    <option value="Graphic Design">Graphic Design</option>
+                    <option value="Branding">Branding</option>
+                    <option value="AI Videos">AI Videos</option>
+                    <option value="Websites">Websites</option>
+                    <option value="Applications">Applications</option>
+                    <option value="Digital Marketing">Digital Marketing</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-white/60 mb-1.5 font-semibold font-mono uppercase tracking-wider">
+                    Explore Destination
+                  </label>
+                  <input
+                    type="text"
+                    value={editingService.exploreLink || '#projects'}
+                    onChange={(e) => setEditingService({ ...editingService, exploreLink: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl bg-black/40 border border-white/10 focus:border-[#FF5A1F] text-white text-xs focus:outline-none"
+                    placeholder="#projects"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-white/60 mb-1.5 font-semibold font-mono uppercase tracking-wider">
+                    Accent Glow Color
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="color"
+                      value={editingService.accentColor || '#F4510B'}
+                      onChange={(e) => setEditingService({ ...editingService, accentColor: e.target.value })}
+                      className="w-9 h-8 rounded-lg bg-black/40 border border-white/10 cursor-pointer"
+                    />
+                    <input
+                      type="text"
+                      value={editingService.accentColor || '#F4510B'}
+                      onChange={(e) => setEditingService({ ...editingService, accentColor: e.target.value })}
+                      className="flex-1 px-2.5 py-2 rounded-xl bg-black/40 border border-white/10 focus:border-[#FF5A1F] text-white text-xs font-mono focus:outline-none"
+                    />
+                  </div>
+                </div>
               </div>
 
               {/* Service Description */}

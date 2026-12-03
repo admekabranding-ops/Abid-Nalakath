@@ -2,12 +2,13 @@ import React, { useState, useEffect, useRef } from 'react';
 import { motion, useScroll, useTransform, useSpring, MotionValue } from 'framer-motion';
 import { usePortfolioContent } from '../context/ContentContext';
 import { EditableElement } from '../admin/EditableElement';
-import { Sparkles } from 'lucide-react';
+import { Sparkles, ArrowUpRight } from 'lucide-react';
 import type { ServiceItem } from '../types';
 
 interface ServicesSectionProps {
   onOpenVideoModal?: (title: string, videoUrl?: string) => void;
   onSelectServiceForContact?: (serviceName: string) => void;
+  onExploreService?: (service: ServiceItem) => void;
   isUnifiedStage?: boolean;
   externalEnterProgress?: MotionValue<number>;
   externalCarouselProgress?: MotionValue<number>;
@@ -74,8 +75,22 @@ const SERVICE_GLOW_THEMES: GlowTheme[] = [
   },
 ];
 
-const getGlowTheme = (index: number): GlowTheme => {
-  return SERVICE_GLOW_THEMES[index % SERVICE_GLOW_THEMES.length];
+const hexToRgb = (hex?: string): { r: number; g: number; b: number } | null => {
+  if (!hex) return null;
+  const clean = hex.replace('#', '');
+  if (clean.length !== 6) return null;
+  const num = parseInt(clean, 16);
+  if (Number.isNaN(num)) return null;
+  return { r: (num >> 16) & 255, g: (num >> 8) & 255, b: num & 255 };
+};
+
+const getGlowTheme = (index: number, customHex?: string): GlowTheme => {
+  const base = SERVICE_GLOW_THEMES[index % SERVICE_GLOW_THEMES.length];
+  const parsed = hexToRgb(customHex);
+  if (customHex && parsed) {
+    return { primary: customHex, secondary: base.secondary, rgb: parsed };
+  }
+  return base;
 };
 
 // ---------------------------------------------------------------------------
@@ -166,6 +181,7 @@ interface Card3DProps {
   isMobile: boolean;
   windowWidth: number;
   onSelectServiceForContact?: (category: string) => void;
+  onExploreService?: (service: ServiceItem) => void;
   onCardClick: (index: number) => void;
 }
 
@@ -178,10 +194,10 @@ const Card3D: React.FC<Card3DProps> = ({
   prefersReducedMotion,
   isMobile,
   windowWidth,
-  onSelectServiceForContact,
+  onExploreService,
   onCardClick,
 }) => {
-  const theme = getGlowTheme(index);
+  const theme = getGlowTheme(index, service.accentColor);
   const floatIndex = useTransform(scrollYProgress, (p) => p * Math.max(1, totalServices - 1));
 
   // Individualized entrance characteristics for each card (0..5)
@@ -436,55 +452,46 @@ const Card3D: React.FC<Card3DProps> = ({
         className="absolute -inset-12 -z-10 rounded-[52px] blur-3xl pointer-events-none will-change-transform"
       />
 
-      {/* 3D Glassmorphic Card Frame with Illuminated Border & Dynamic Glow */}
+      {/* 3D Portrait Showcase Card Frame (Matching Reference Design) */}
       <motion.div
         style={{ 
           boxShadow,
           borderColor,
         }}
-        className="relative w-[78vw] sm:w-[390px] lg:w-[420px] xl:w-[445px] max-w-[445px] h-[min(470px,61dvh)] sm:h-[min(560px,68dvh)] min-h-[410px] rounded-[28px] sm:rounded-[32px] bg-gradient-to-b from-[#141418]/95 via-[#0E0E12]/95 to-[#09090C]/98 border p-4 sm:p-5 flex flex-col justify-between overflow-hidden backdrop-blur-2xl transition-[border-color,background-color] duration-300"
+        className="group relative w-[78vw] sm:w-[370px] lg:w-[400px] xl:w-[420px] max-w-[420px] h-[min(480px,62dvh)] sm:h-[min(560px,68dvh)] min-h-[420px] rounded-[28px] sm:rounded-[32px] bg-[#0B0B0E] border flex flex-col justify-between overflow-hidden transition-[border-color] duration-300"
       >
-        {/* Subtle Top-Edge Highlight Sheen & Diagonal Glass Reflection */}
-        <div className="absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent pointer-events-none z-10" />
-        <div className="absolute -inset-1/2 bg-gradient-to-br from-white/[0.04] via-transparent to-transparent rotate-12 pointer-events-none z-10" />
+        {/* Full-Bleed Cinematic Photography */}
+        <img
+          src={cardImageSrc}
+          alt={service.title}
+          className="absolute inset-0 w-full h-full object-cover scale-[1.02] group-hover:scale-[1.07] transition-transform duration-700 ease-out"
+          loading={index <= 2 ? 'eager' : 'lazy'}
+        />
 
-        {/* Top Photographic Artwork Container (Album Card Visual) */}
-        <div className="relative w-full aspect-[4/3] sm:aspect-[1.18/1] rounded-[20px] sm:rounded-[24px] overflow-hidden bg-black/60 shrink-0">
-          <img
-            src={cardImageSrc}
-            alt={service.title}
-            className="w-full h-full object-cover transform scale-105 transition-transform duration-700 ease-out"
-            loading={index <= 2 ? 'eager' : 'lazy'}
+        {/* Atmospheric Top & Bottom Scrim Gradients for Crisp Typography */}
+        <div className="absolute inset-x-0 top-0 h-[44%] bg-gradient-to-b from-black/80 via-black/40 to-transparent pointer-events-none z-10" />
+        <div className="absolute inset-x-0 bottom-0 h-[36%] bg-gradient-to-t from-black/85 via-black/35 to-transparent pointer-events-none z-10" />
+
+        {/* Subtle Brand Ambient Color Wash & Top Glass Sheen */}
+        <div
+          className="absolute inset-0 pointer-events-none z-10 opacity-30 mix-blend-soft-light"
+          style={{
+            background: `radial-gradient(circle at 50% 25%, ${theme.primary}66 0%, transparent 70%)`,
+          }}
+        />
+        <div className="absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-white/45 to-transparent pointer-events-none z-20" />
+        <div className="absolute inset-0 rounded-[28px] sm:rounded-[32px] ring-1 ring-inset ring-white/15 pointer-events-none z-20" />
+
+        {/* TOP AREA: Centered Service Name & Subtitle (Reference Layout) */}
+        <div className="relative z-20 pt-7 sm:pt-8 px-6 flex flex-col items-center text-center">
+          {/* Small Decorative Brand Indicator */}
+          <span
+            className="w-1.5 h-1.5 rounded-full mb-2.5 shadow-sm"
+            style={{ backgroundColor: theme.primary, boxShadow: `0 0 10px ${theme.primary}` }}
+            aria-hidden="true"
           />
 
-          {/* Dual Protective Scrim Gradients */}
-          <div className="absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-black/80 via-black/30 to-transparent pointer-events-none" />
-          <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/85 via-black/40 to-transparent pointer-events-none" />
-
-          {/* Stylized Number Watermark (Top Left) */}
-          <span className="absolute top-3 left-3 text-3xl sm:text-4xl font-black text-white/35 font-mono drop-shadow-md select-none pointer-events-none">
-            0{index + 1}
-          </span>
-
-          {/* Category Pill with Ambient Pulse (Top Right) */}
-          <div 
-            className="absolute top-3 right-3 px-2.5 py-1 rounded-full bg-black/65 backdrop-blur-md border border-white/15 text-[10px] font-mono font-bold tracking-widest uppercase shadow-sm flex items-center gap-1.5 pointer-events-none"
-            style={{ color: theme.secondary }}
-          >
-            <span 
-              className="w-1.5 h-1.5 rounded-full animate-pulse" 
-              style={{ backgroundColor: theme.primary }}
-            />
-            <span>{service.category}</span>
-          </div>
-
-          {/* Inner Border Rim */}
-          <div className="absolute inset-0 rounded-[20px] sm:rounded-[24px] ring-1 ring-inset ring-white/15 pointer-events-none" />
-        </div>
-
-        {/* Middle Typography Section (Below Artwork) */}
-        <div className="mt-3.5 flex-1 flex flex-col justify-center min-w-0 relative z-10">
-          {/* Service Title */}
+          {/* Service Name */}
           <EditableElement
             id={`svc-title-${service.id}`}
             section="services"
@@ -493,72 +500,48 @@ const Card3D: React.FC<Card3DProps> = ({
             propertyPath={`servicesData.${index}.title`}
             currentValue={service.title}
           >
-            <h3 className="text-xl sm:text-2xl md:text-[26px] font-black uppercase tracking-tight text-white truncate drop-shadow-sm leading-tight">
+            <h3 className="text-2xl sm:text-[28px] lg:text-[32px] font-semibold tracking-tight text-white drop-shadow-[0_2px_14px_rgba(0,0,0,0.7)] leading-tight">
               {service.title}
             </h3>
           </EditableElement>
 
-          {/* Short Description */}
+          {/* Elegant Subtitle */}
           <EditableElement
-            id={`svc-desc-${service.id}`}
+            id={`svc-subtitle-${service.id}`}
             section="services"
             type="text"
-            label={`Service Description 0${index + 1}`}
-            propertyPath={`servicesData.${index}.description`}
-            currentValue={service.description}
-            options={{ multiline: true }}
+            label={`Service Subtitle 0${index + 1}`}
+            propertyPath={`servicesData.${index}.subtitle`}
+            currentValue={service.subtitle || service.description}
           >
-            <p className="text-xs sm:text-[13.5px] text-white/75 line-clamp-2 mt-1.5 leading-relaxed">
-              {service.description}
+            <p className="text-xs sm:text-[13px] font-medium text-white/85 mt-1.5 tracking-wide drop-shadow-[0_1px_8px_rgba(0,0,0,0.8)] max-w-[260px]">
+              {service.subtitle || service.description}
             </p>
           </EditableElement>
-
-          {/* Deliverables Mini Tag Preview */}
-          {service.deliverables && service.deliverables.length > 0 && (
-            <div className="flex items-center gap-1.5 mt-2.5 overflow-hidden">
-              <span className="text-[10px] font-mono px-2.5 py-0.5 rounded-md bg-white/5 border border-white/10 text-white/80 truncate">
-                ✦ {service.deliverables[0]}
-              </span>
-              {service.deliverables.length > 1 && (
-                <span className="text-[10px] font-mono px-1.5 py-0.5 rounded-md bg-white/5 text-white/50 shrink-0">
-                  +{service.deliverables.length - 1}
-                </span>
-              )}
-            </div>
-          )}
         </div>
 
-        {/* Bottom Action Row: Artist Identity & Pill Button */}
-        <div className="pt-3 border-t border-white/10 flex items-center justify-between gap-3 shrink-0 relative z-10">
-          {/* Studio / Designer Badge */}
-          <div className="flex items-center gap-2 min-w-0">
-            <div className="w-7 h-7 rounded-full overflow-hidden border border-white/25 bg-black/40 shrink-0">
-              <img 
-                src="/images/abid-portrait.png" 
-                alt="Abid Nalakath" 
-                className="w-full h-full object-cover" 
-              />
-            </div>
-            <div className="min-w-0">
-              <p className="text-xs font-bold text-white tracking-wide truncate">@abid_nalakath</p>
-              <p className="text-[9px] font-mono text-white/50 truncate">Creative Designer</p>
-            </div>
-          </div>
+        {/* CENTER AREA: Unobstructed Cinematic Visual */}
+        <div className="flex-1 pointer-events-none" aria-hidden="true" />
 
-          {/* Action CTA Pill */}
-          <a
-            href="#contact"
+        {/* BOTTOM AREA: Single Functional Explore Button */}
+        <div className="relative z-20 pb-6 sm:pb-7 px-6 flex items-center justify-center">
+          <button
+            type="button"
             onClick={(e) => {
               e.stopPropagation();
-              if (onSelectServiceForContact) {
-                onSelectServiceForContact(service.category);
+              if (onExploreService) {
+                onExploreService(service);
+              } else {
+                const target = document.getElementById('projects');
+                if (target) target.scrollIntoView({ behavior: 'smooth' });
               }
             }}
-            className="inline-flex items-center gap-1 px-4 sm:px-4.5 py-1.5 sm:py-2 rounded-full bg-white hover:bg-[#F4510B] text-black hover:text-white font-bold text-[11px] sm:text-xs uppercase tracking-wider shadow-md hover:shadow-[#F4510B]/35 hover:scale-105 active:scale-95 transition-all shrink-0"
+            className="group/btn inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-white hover:bg-[#F4510B] text-[#0B0B0B] hover:text-white font-semibold text-xs sm:text-[13px] tracking-wide shadow-[0_10px_28px_rgba(0,0,0,0.5)] hover:shadow-[0_10px_30px_rgba(244,81,11,0.45)] hover:scale-105 active:scale-95 transition-all duration-300 cursor-pointer"
+            aria-label={`Explore ${service.title} projects`}
           >
-            <span className="text-sm font-light leading-none">+</span>
-            <span>More Info</span>
-          </a>
+            <span>Explore</span>
+            <ArrowUpRight className="w-3.5 h-3.5 transition-transform duration-300 group-hover/btn:translate-x-0.5 group-hover/btn:-translate-y-0.5" />
+          </button>
         </div>
       </motion.div>
     </motion.div>
@@ -570,6 +553,7 @@ const Card3D: React.FC<Card3DProps> = ({
 // ---------------------------------------------------------------------------
 export const ServicesSection: React.FC<ServicesSectionProps> = ({ 
   onSelectServiceForContact,
+  onExploreService,
   isUnifiedStage = false,
   externalEnterProgress,
   externalCarouselProgress,
@@ -772,6 +756,7 @@ export const ServicesSection: React.FC<ServicesSectionProps> = ({
                 isMobile={isMobile}
                 windowWidth={windowWidth}
                 onSelectServiceForContact={onSelectServiceForContact}
+                onExploreService={onExploreService}
                 onCardClick={handleJumpToService}
               />
             ))}
