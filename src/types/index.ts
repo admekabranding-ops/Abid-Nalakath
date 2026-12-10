@@ -22,6 +22,14 @@ export type PortfolioCategory =
   | 'Websites'
   | 'Digital Marketing';
 
+export interface ServiceVideoItem {
+  id: string;
+  title: string;
+  url: string;
+  poster: string;
+  featured?: boolean;
+}
+
 export interface ServiceItem {
   id: string;
   number: string;
@@ -40,6 +48,7 @@ export interface ServiceItem {
   bgImage?: string;
   bgVideo?: string;
   cardImage?: string;
+  videos?: ServiceVideoItem[];
   visible?: boolean;
   overlayOpacity?: number;
   centralWord?: {

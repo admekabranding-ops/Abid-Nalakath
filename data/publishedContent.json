@@ -188,8 +188,8 @@
           "second": "PRODUCTION",
           "full": "AI VIDEO PRODUCTION"
         },
-        "bgImage": "https://images.unsplash.com/photo-1579632652768-6cb9dcf85912?auto=format&fit=crop&w=2000&q=85",
-        "bgVideo": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4",
+        "bgImage": "/Videos/ai-videos/poster-01.webp",
+        "bgVideo": "/Videos/ai-videos/ai-video-01.mp4",
         "overlayOpacity": 0.72,
         "deliverables": [
           "AI-Generated Cinematic Commercials",
@@ -207,12 +207,84 @@
           "subtitle": "Photorealistic generative motion sequences",
           "badge": "Next-Gen Motion"
         },
-        "cardImage": "https://images.unsplash.com/photo-1579632652768-6cb9dcf85912?auto=format&fit=crop&w=2000&q=85",
+        "cardImage": "/Videos/ai-videos/poster-01.webp",
         "visible": true,
         "subtitle": "Cinematic Stories, Powered by AI",
         "projectCategory": "AI Videos",
         "exploreLink": "#projects",
-        "accentColor": "#F4510B"
+        "accentColor": "#F4510B",
+        "videos": [
+          {
+            "id": "ai-video-01",
+            "title": "AI Motion Reel 01",
+            "url": "/Videos/ai-videos/ai-video-01.mp4",
+            "poster": "/Videos/ai-videos/poster-01.webp",
+            "featured": true
+          },
+          {
+            "id": "ai-video-02",
+            "title": "AI Motion Reel 02",
+            "url": "/Videos/ai-videos/ai-video-02.mp4",
+            "poster": "/Videos/ai-videos/poster-02.webp",
+            "featured": false
+          },
+          {
+            "id": "ai-video-03",
+            "title": "AI Motion Reel 03",
+            "url": "/Videos/ai-videos/ai-video-03.mp4",
+            "poster": "/Videos/ai-videos/poster-03.webp",
+            "featured": false
+          },
+          {
+            "id": "ai-video-04",
+            "title": "AI Motion Reel 04",
+            "url": "/Videos/ai-videos/ai-video-04.mp4",
+            "poster": "/Videos/ai-videos/poster-04.webp",
+            "featured": false
+          },
+          {
+            "id": "ai-video-05",
+            "title": "AI Motion Reel 05",
+            "url": "/Videos/ai-videos/ai-video-05.mp4",
+            "poster": "/Videos/ai-videos/poster-05.webp",
+            "featured": false
+          },
+          {
+            "id": "ai-video-06",
+            "title": "AI Motion Reel 06",
+            "url": "/Videos/ai-videos/ai-video-06.mp4",
+            "poster": "/Videos/ai-videos/poster-06.webp",
+            "featured": false
+          },
+          {
+            "id": "ai-video-07",
+            "title": "AI Motion Reel 07",
+            "url": "/Videos/ai-videos/ai-video-07.mp4",
+            "poster": "/Videos/ai-videos/poster-07.webp",
+            "featured": false
+          },
+          {
+            "id": "ai-video-08",
+            "title": "AI Motion Reel 08",
+            "url": "/Videos/ai-videos/ai-video-08.mp4",
+            "poster": "/Videos/ai-videos/poster-08.webp",
+            "featured": false
+          },
+          {
+            "id": "ai-video-09",
+            "title": "AI Motion Reel 09",
+            "url": "/Videos/ai-videos/ai-video-09.mp4",
+            "poster": "/Videos/ai-videos/poster-09.webp",
+            "featured": false
+          },
+          {
+            "id": "ai-video-10",
+            "title": "AI Motion Reel 10",
+            "url": "/Videos/ai-videos/ai-video-10.mp4",
+            "poster": "/Videos/ai-videos/poster-10.webp",
+            "featured": false
+          }
+        ]
       },
       {
         "id": "web-experiences",

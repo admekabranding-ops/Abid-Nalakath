@@ -1,6 +1,7 @@
 import React, { useState, useRef } from 'react';
 import { usePortfolioContent } from '../context/ContentContext';
-import type { ServiceItem, PortfolioCategory } from '../types';
+import type { ServiceItem, ServiceVideoItem, PortfolioCategory } from '../types';
+import { ServiceVideoShowcase } from '../components/ServiceVideoShowcase';
 import { 
   Plus, 
   Trash2, 
@@ -20,7 +21,9 @@ import {
   Upload,
   Eye,
   EyeOff,
-  Image as ImageIcon
+  Image as ImageIcon,
+  Star,
+  Film
 } from 'lucide-react';
 
 const ICON_OPTIONS = [
@@ -43,9 +46,12 @@ export const ServiceManager: React.FC = () => {
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
   const [deliverablesText, setDeliverablesText] = useState('');
   const [isUploading, setIsUploading] = useState(false);
+  const [newVideoUrl, setNewVideoUrl] = useState('');
+  const [newVideoTitle, setNewVideoTitle] = useState('');
 
   const cardFileInputRef = useRef<HTMLInputElement>(null);
   const bgFileInputRef = useRef<HTMLInputElement>(null);
+  const videoFileInputRef = useRef<HTMLInputElement>(null);
 
   const openNewService = () => {
     const nextNum = (services.length + 1).toString().padStart(2, '0');
@@ -154,6 +160,114 @@ export const ServiceManager: React.FC = () => {
     } catch {
       setIsUploading(false);
     }
+  };
+
+  const handleMultiVideoUpload = async (files: FileList) => {
+    if (!files || files.length === 0 || !editingService) return;
+    setIsUploading(true);
+    try {
+      const addedVideos: ServiceVideoItem[] = [];
+      for (const file of Array.from(files)) {
+        const uploadedUrl = await new Promise<string>((resolve) => {
+          const reader = new FileReader();
+          reader.onload = async (ev) => {
+            const base64Data = ev.target?.result as string;
+            try {
+              const res = await fetch('/api/admin/upload', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  filename: file.name,
+                  data: base64Data,
+                  folder: 'videos',
+                }),
+              });
+              if (res.ok) {
+                const json = await res.json();
+                resolve(json.url || base64Data);
+              } else {
+                resolve(URL.createObjectURL(file));
+              }
+            } catch {
+              resolve(URL.createObjectURL(file));
+            }
+          };
+          reader.readAsDataURL(file);
+        });
+        addedVideos.push({
+          id: 'vid-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6),
+          title: file.name.replace(/\.[^.]+$/, ''),
+          url: uploadedUrl,
+          poster: editingService.cardImage || '/Videos/ai-videos/poster-01.webp',
+          featured: false,
+        });
+      }
+      setEditingService((prev) => {
+        if (!prev) return null;
+        const existing = prev.videos || [];
+        const combined = [...existing, ...addedVideos];
+        if (!combined.some((v) => v.featured) && combined.length > 0) {
+          combined[0] = { ...combined[0], featured: true };
+        }
+        return { ...prev, videos: combined };
+      });
+    } finally {
+      setIsUploading(false);
+    }
+  };
+
+  const handleAddVideoByUrl = () => {
+    if (!newVideoUrl.trim() || !editingService) return;
+    const url = newVideoUrl.trim();
+    const title = newVideoTitle.trim() || `AI Video ${(editingService.videos?.length || 0) + 1}`;
+    const newVid: ServiceVideoItem = {
+      id: 'vid-' + Date.now().toString(36),
+      title,
+      url,
+      poster: editingService.cardImage || '/Videos/ai-videos/poster-01.webp',
+      featured: (editingService.videos?.length || 0) === 0,
+    };
+    setEditingService((prev) => (prev ? { ...prev, videos: [...(prev.videos || []), newVid] } : null));
+    setNewVideoUrl('');
+    setNewVideoTitle('');
+  };
+
+  const moveVideo = (idx: number, dir: -1 | 1) => {
+    setEditingService((prev) => {
+      if (!prev || !prev.videos) return prev;
+      const target = idx + dir;
+      if (target < 0 || target >= prev.videos.length) return prev;
+      const arr = [...prev.videos];
+      const [item] = arr.splice(idx, 1);
+      arr.splice(target, 0, item);
+      return { ...prev, videos: arr };
+    });
+  };
+
+  const removeVideo = (id: string) => {
+    setEditingService((prev) => {
+      if (!prev || !prev.videos) return prev;
+      const arr = prev.videos.filter((v) => v.id !== id);
+      if (arr.length > 0 && !arr.some((v) => v.featured)) {
+        arr[0] = { ...arr[0], featured: true };
+      }
+      return { ...prev, videos: arr };
+    });
+  };
+
+  const setFeaturedVideo = (id: string) => {
+    setEditingService((prev) => {
+      if (!prev || !prev.videos) return prev;
+      const arr = prev.videos.map((v) => ({ ...v, featured: v.id === id }));
+      const featured = arr.find((v) => v.id === id);
+      return {
+        ...prev,
+        videos: arr,
+        bgVideo: featured?.url || prev.bgVideo,
+        cardImage: featured?.poster || prev.cardImage,
+        bgImage: featured?.poster || prev.bgImage,
+      };
+    });
   };
 
   const saveService = () => {
@@ -683,6 +797,187 @@ export const ServiceManager: React.FC = () => {
                   />
                 </div>
               </div>
+
+              {/* ---------------------------------------------------- */}
+              {/* MULTI-VIDEO SHOWCASE & LIVE CARD PREVIEW             */}
+              {/* ---------------------------------------------------- */}
+              {(editingService.id === 'ai-video-production' || (editingService.videos && editingService.videos.length > 0)) && (
+                <div className="p-4 rounded-2xl bg-white/[0.03] border border-[#FF5A1F]/25 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 text-white font-bold">
+                      <Film className="w-4 h-4 text-[#FF9D00]" />
+                      <span>Multi-Video Showcase ({editingService.videos?.length || 0} videos)</span>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={isUploading}
+                      onClick={() => videoFileInputRef.current?.click()}
+                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#FF5A1F] hover:bg-[#FF5A1F]/90 text-white text-[11px] font-bold transition-colors disabled:opacity-50"
+                    >
+                      <Upload className="w-3.5 h-3.5" />
+                      <span>{isUploading ? 'Uploading...' : 'Upload Videos'}</span>
+                    </button>
+                    <input
+                      ref={videoFileInputRef}
+                      type="file"
+                      accept="video/mp4,video/webm,video/quicktime,video/*"
+                      multiple
+                      className="hidden"
+                      onChange={(e) => {
+                        if (e.target.files) handleMultiVideoUpload(e.target.files);
+                        e.target.value = '';
+                      }}
+                    />
+                  </div>
+
+                  {/* Add Video by URL */}
+                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                    <input
+                      type="text"
+                      value={newVideoTitle}
+                      onChange={(e) => setNewVideoTitle(e.target.value)}
+                      placeholder="Video title (optional)"
+                      className="sm:col-span-4 px-3 py-2 rounded-xl bg-black/40 border border-white/10 focus:border-[#FF5A1F] text-white text-xs focus:outline-none"
+                    />
+                    <input
+                      type="text"
+                      value={newVideoUrl}
+                      onChange={(e) => setNewVideoUrl(e.target.value)}
+                      placeholder="/Videos/ai-videos/ai-video-01.mp4 or https://..."
+                      className="sm:col-span-6 px-3 py-2 rounded-xl bg-black/40 border border-white/10 focus:border-[#FF5A1F] text-white text-xs focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleAddVideoByUrl}
+                      className="sm:col-span-2 px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-semibold flex items-center justify-center gap-1"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>Add</span>
+                    </button>
+                  </div>
+
+                  {/* Video List with Reorder, Featured Star, Thumbnail & Remove */}
+                  <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
+                    {(editingService.videos || []).map((vid, vIdx) => (
+                      <div
+                        key={vid.id}
+                        className={`flex items-center gap-2.5 p-2 rounded-xl border transition-colors ${
+                          vid.featured
+                            ? 'bg-[#FF5A1F]/10 border-[#FF5A1F]/40'
+                            : 'bg-black/40 border-white/10'
+                        }`}
+                      >
+                        <video
+                          src={vid.url}
+                          poster={vid.poster}
+                          muted
+                          playsInline
+                          preload="none"
+                          className="w-10 h-14 rounded-lg object-cover bg-black shrink-0 border border-white/10"
+                        />
+                        <div className="flex-1 min-w-0">
+                          <input
+                            type="text"
+                            value={vid.title}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              setEditingService((prev) =>
+                                prev && prev.videos
+                                  ? {
+                                      ...prev,
+                                      videos: prev.videos.map((item) =>
+                                        item.id === vid.id ? { ...item, title: val } : item
+                                      ),
+                                    }
+                                  : prev
+                              );
+                            }}
+                            className="w-full bg-transparent text-white text-xs font-semibold focus:outline-none border-b border-transparent focus:border-[#FF5A1F]"
+                          />
+                          <div className="text-[10px] font-mono text-white/40 truncate">{vid.url}</div>
+                        </div>
+
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => setFeaturedVideo(vid.id)}
+                            title={vid.featured ? 'Featured video' : 'Set as featured'}
+                            className={`p-1.5 rounded-lg border text-xs transition-colors ${
+                              vid.featured
+                                ? 'bg-[#FF9D00]/20 border-[#FF9D00]/50 text-[#FF9D00]'
+                                : 'bg-white/5 border-white/10 text-white/40 hover:text-white'
+                            }`}
+                          >
+                            <Star className={`w-3.5 h-3.5 ${vid.featured ? 'fill-current' : ''}`} />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={vIdx === 0}
+                            onClick={() => moveVideo(vIdx, -1)}
+                            className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-white/70 disabled:opacity-30"
+                            title="Move up"
+                          >
+                            <ArrowUp className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={vIdx === (editingService.videos?.length || 0) - 1}
+                            onClick={() => moveVideo(vIdx, 1)}
+                            className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-white/70 disabled:opacity-30"
+                            title="Move down"
+                          >
+                            <ArrowDown className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => removeVideo(vid.id)}
+                            className="p-1.5 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-400"
+                            title="Remove video"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* LIVE CARD PREVIEW BEFORE SAVING */}
+                  {(editingService.videos?.length || 0) > 0 && (
+                    <div className="pt-2 border-t border-white/10">
+                      <div className="text-[11px] font-mono uppercase tracking-wider text-[#FF9D00] mb-2 flex items-center gap-1.5">
+                        <Eye className="w-3.5 h-3.5" />
+                        <span>Live Card Preview</span>
+                      </div>
+                      <div className="mx-auto w-[260px] h-[360px] rounded-[24px] overflow-hidden relative bg-[#120d0b] border border-[#F4510B]/60 shadow-[0_16px_40px_rgba(244,81,11,0.28)] flex flex-col justify-between">
+                        {editingService.cardImage && (
+                          <img
+                            src={editingService.cardImage}
+                            alt=""
+                            className="absolute inset-0 w-full h-full object-cover opacity-35 blur-sm"
+                          />
+                        )}
+                        <div className="relative z-10 pt-4 px-4 text-center">
+                          <h4 className="text-base font-semibold text-white leading-tight">{editingService.title}</h4>
+                          <p className="text-[10px] text-white/75 mt-0.5 truncate">{editingService.subtitle || editingService.description}</p>
+                        </div>
+                        <div className="relative z-10 flex-1 flex items-center">
+                          <ServiceVideoShowcase
+                            videos={editingService.videos || []}
+                            isCardActive={true}
+                            accentColor={editingService.accentColor || '#F4510B'}
+                            compact={true}
+                          />
+                        </div>
+                        <div className="relative z-10 pb-3 flex justify-center">
+                          <span className="px-4 py-1.5 rounded-full bg-white text-[#121212] text-[11px] font-semibold">
+                            Explore ↗
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
 
               {/* Deliverables */}
               <div>

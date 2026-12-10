@@ -3,6 +3,7 @@ import { motion, useScroll, useTransform, useSpring, MotionValue } from 'framer-
 import { usePortfolioContent } from '../context/ContentContext';
 import { EditableElement } from '../admin/EditableElement';
 import { Sparkles, ArrowUpRight } from 'lucide-react';
+import { ServiceVideoShowcase } from './ServiceVideoShowcase';
 import type { ServiceItem } from '../types';
 
 interface ServicesSectionProps {
@@ -182,6 +183,8 @@ interface Card3DProps {
   windowWidth: number;
   onSelectServiceForContact?: (category: string) => void;
   onExploreService?: (service: ServiceItem) => void;
+  onOpenVideoModal?: (title: string, videoUrl?: string) => void;
+  isCenterActive: boolean;
   onCardClick: (index: number) => void;
 }
 
@@ -195,6 +198,8 @@ const Card3D: React.FC<Card3DProps> = ({
   isMobile,
   windowWidth,
   onExploreService,
+  onOpenVideoModal,
+  isCenterActive,
   onCardClick,
 }) => {
   const theme = getGlowTheme(index, service.accentColor);
@@ -520,8 +525,19 @@ const Card3D: React.FC<Card3DProps> = ({
           </EditableElement>
         </div>
 
-        {/* CENTER AREA: Unobstructed Cinematic Visual */}
-        <div className="flex-1 pointer-events-none" aria-hidden="true" />
+        {/* CENTER AREA: Multi-Video Showcase for AI Video Production, or Unobstructed Cinematic Visual */}
+        {service.videos && service.videos.length > 0 ? (
+          <div className="relative z-20 flex-1 flex items-center justify-center w-full my-1">
+            <ServiceVideoShowcase
+              videos={service.videos}
+              isCardActive={isCenterActive}
+              accentColor={theme.primary}
+              onOpenVideoModal={onOpenVideoModal}
+            />
+          </div>
+        ) : (
+          <div className="flex-1 pointer-events-none" aria-hidden="true" />
+        )}
 
         {/* BOTTOM AREA: Single Functional Explore Button */}
         <div className="relative z-20 pb-6 sm:pb-7 px-6 flex items-center justify-center">
@@ -552,6 +568,7 @@ const Card3D: React.FC<Card3DProps> = ({
 // 3. Main ServicesSection Component
 // ---------------------------------------------------------------------------
 export const ServicesSection: React.FC<ServicesSectionProps> = ({ 
+  onOpenVideoModal,
   onSelectServiceForContact,
   onExploreService,
   isUnifiedStage = false,
@@ -757,6 +774,8 @@ export const ServicesSection: React.FC<ServicesSectionProps> = ({
                 windowWidth={windowWidth}
                 onSelectServiceForContact={onSelectServiceForContact}
                 onExploreService={onExploreService}
+                onOpenVideoModal={onOpenVideoModal}
+                isCenterActive={activeIndex === idx}
                 onCardClick={handleJumpToService}
               />
             ))}

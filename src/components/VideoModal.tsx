@@ -5,10 +5,11 @@ import { X, Play, Pause, Volume2, VolumeX, Maximize2, Sparkles } from 'lucide-re
 interface VideoModalProps {
   isOpen: boolean;
   title: string;
+  videoUrl?: string;
   onClose: () => void;
 }
 
-export const VideoModal: React.FC<VideoModalProps> = ({ isOpen, title, onClose }) => {
+export const VideoModal: React.FC<VideoModalProps> = ({ isOpen, title, videoUrl, onClose }) => {
   const [isPlaying, setIsPlaying] = useState(true);
   const [isMuted, setIsMuted] = useState(true);
   const [progress, setProgress] = useState(25);
@@ -80,50 +81,65 @@ export const VideoModal: React.FC<VideoModalProps> = ({ isOpen, title, onClose }
             </button>
           </div>
 
-          {/* Video Canvas / Visual Simulation */}
+          {/* Video Canvas / Real Player or Visual Simulation */}
           <div className="relative aspect-video w-full bg-black flex items-center justify-center overflow-hidden group">
-            {/* Ambient Background Simulation */}
-            <div 
-              className="absolute inset-0 bg-cover bg-center transition-transform duration-1000 scale-105"
-              style={{
-                backgroundImage: 'url(https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=1600&q=80)',
-                filter: isPlaying ? 'brightness(0.9) contrast(1.1)' : 'brightness(0.5) contrast(1.1)',
-              }}
-            />
+            {videoUrl ? (
+              <video
+                key={videoUrl}
+                src={videoUrl}
+                controls
+                autoPlay
+                playsInline
+                loop
+                className="w-full h-full max-h-[76vh] object-contain bg-black"
+              />
+            ) : (
+              <>
+                {/* Ambient Background Simulation */}
+                <div 
+                  className="absolute inset-0 bg-cover bg-center transition-transform duration-1000 scale-105"
+                  style={{
+                    backgroundImage: 'url(https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=1600&q=80)',
+                    filter: isPlaying ? 'brightness(0.9) contrast(1.1)' : 'brightness(0.5) contrast(1.1)',
+                  }}
+                />
 
-            {/* Cinematic overlay lighting */}
-            <div className="absolute inset-0 bg-gradient-to-t from-black via-transparent to-black/40 pointer-events-none" />
+                {/* Cinematic overlay lighting */}
+                <div className="absolute inset-0 bg-gradient-to-t from-black via-transparent to-black/40 pointer-events-none" />
 
-            {/* Neural scan line effect */}
-            <div 
-              className="absolute inset-x-0 h-1 bg-gradient-to-r from-transparent via-[#FF5A1F] to-transparent opacity-60 pointer-events-none"
-              style={{ top: `${progress}%`, transition: 'top 0.3s ease-linear' }}
-            />
+                {/* Neural scan line effect */}
+                <div 
+                  className="absolute inset-x-0 h-1 bg-gradient-to-r from-transparent via-[#FF5A1F] to-transparent opacity-60 pointer-events-none"
+                  style={{ top: `${progress}%`, transition: 'top 0.3s ease-linear' }}
+                />
 
-            {/* Center Play/Pause button */}
-            <button
-              type="button"
-              onClick={() => setIsPlaying(!isPlaying)}
-              className={`relative z-20 w-16 h-16 rounded-full bg-[#FF5A1F] text-white flex items-center justify-center transition-transform hover:scale-110 shadow-2xl shadow-[#FF5A1F]/50 ${
-                isPlaying ? 'opacity-0 group-hover:opacity-100' : 'opacity-100'
-              }`}
-              aria-label={isPlaying ? 'Pause' : 'Play'}
-            >
-              {isPlaying ? (
-                <Pause className="w-7 h-7 fill-current" />
-              ) : (
-                <Play className="w-7 h-7 fill-current ml-1" />
-              )}
-            </button>
+                {/* Center Play/Pause button */}
+                <button
+                  type="button"
+                  onClick={() => setIsPlaying(!isPlaying)}
+                  className={`relative z-20 w-16 h-16 rounded-full bg-[#FF5A1F] text-white flex items-center justify-center transition-transform hover:scale-110 shadow-2xl shadow-[#FF5A1F]/50 ${
+                    isPlaying ? 'opacity-0 group-hover:opacity-100' : 'opacity-100'
+                  }`}
+                  aria-label={isPlaying ? 'Pause' : 'Play'}
+                >
+                  {isPlaying ? (
+                    <Pause className="w-7 h-7 fill-current" />
+                  ) : (
+                    <Play className="w-7 h-7 fill-current ml-1" />
+                  )}
+                </button>
 
-            {/* AI Generation watermark / badge */}
-            <div className="absolute top-4 left-4 z-20 flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/60 backdrop-blur-md border border-white/10 text-[11px] text-white/90">
-              <Sparkles className="w-3.5 h-3.5 text-[#FF6A00]" />
-              <span>Prompt: Photorealistic horology in molten obsidian space</span>
-            </div>
+                {/* AI Generation watermark / badge */}
+                <div className="absolute top-4 left-4 z-20 flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/60 backdrop-blur-md border border-white/10 text-[11px] text-white/90">
+                  <Sparkles className="w-3.5 h-3.5 text-[#FF6A00]" />
+                  <span>Prompt: Photorealistic horology in molten obsidian space</span>
+                </div>
+              </>
+            )}
           </div>
 
-          {/* Bottom Player Controls */}
+          {/* Bottom Player Controls (for simulated fallback when no videoUrl) */}
+          {!videoUrl && (
           <div className="p-4 px-6 bg-black/80 border-t border-white/10 space-y-3">
             {/* Progress Timeline */}
             <div 
@@ -174,6 +190,7 @@ export const VideoModal: React.FC<VideoModalProps> = ({ isOpen, title, onClose }
               </div>
             </div>
           </div>
+          )}
         </motion.div>
       </div>
     </AnimatePresence>

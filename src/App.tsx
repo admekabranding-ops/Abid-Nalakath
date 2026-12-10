@@ -21,6 +21,7 @@ function PublicWebsite() {
   const [selectedProject, setSelectedProject] = useState<ProjectItem | null>(null);
   const [isVideoModalOpen, setIsVideoModalOpen] = useState(false);
   const [videoModalTitle, setVideoModalTitle] = useState('AI Motion Cinema');
+  const [videoModalUrl, setVideoModalUrl] = useState<string | undefined>(undefined);
   const [contactInitialService, setContactInitialService] = useState('Graphic Designing');
   const [selectedPortfolioCategory, setSelectedPortfolioCategory] = useState<PortfolioCategory>('All');
 
@@ -98,8 +99,9 @@ function PublicWebsite() {
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
-  const handleOpenVideoModal = (title: string) => {
+  const handleOpenVideoModal = (title: string, videoUrl?: string) => {
     setVideoModalTitle(title);
+    setVideoModalUrl(videoUrl);
     setIsVideoModalOpen(true);
   };
 
@@ -179,7 +181,11 @@ function PublicWebsite() {
       <VideoModal
         isOpen={isVideoModalOpen}
         title={videoModalTitle}
-        onClose={() => setIsVideoModalOpen(false)}
+        videoUrl={videoModalUrl}
+        onClose={() => {
+          setIsVideoModalOpen(false);
+          setVideoModalUrl(undefined);
+        }}
       />
     </div>
   );
